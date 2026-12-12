@@ -21,11 +21,13 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import cookiesExportImg from '../../assets/cookiesExport.png';
+import { useDownloadQueue } from '@/components/download-queue';
 
 
 export default function Settings() {
 
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, background, setBackground } = useTheme();
+  const { maxConcurrent, setMaxConcurrent, ytdlp, ytdlpChannel, setYtdlpChannel, checkYtdlp, deno } = useDownloadQueue();
   const [downloadPath, setDownloadPath] = useState('');
   const [cookiesBrowser, setCookiesBrowser] = useState('none');
   const [cookiesFilePath, setCookiesFilePath] = useState('');
@@ -34,7 +36,6 @@ export default function Settings() {
   const [soundFilePath, setSoundFilePath] = useState('');
   const [soundVolume, setSoundVolume] = useState(0.5);
   const [store, setStore] = useState<Store | null>(null);
-  const [updating, setUpdating] = useState(false);
 
 
 
@@ -139,18 +140,19 @@ const handleBrowse = async () => {
     }
   };
 
-  const handleUpdateYtdlp = async () => {
-    setUpdating(true);
-    const toastId = toast.loading('updating yt-dlp...');
-    
-    try {
-      const result = await invoke('update_ytdlp');
-      toast.success(String(result), { id: toastId });
-    } catch (error) {
-      toast.error(String(error), { id: toastId });
-    } finally {
-      setUpdating(false);
-    }
+  const updating = ytdlp.state === 'checking';
+
+  // updated-case toast comes from the provider
+  const handleUpdateYtdlp = async (channel = ytdlpChannel) => {
+    const status = await checkYtdlp(channel);
+    if (status.state === 'latest') toast.success(`yt-dlp is up to date (v${status.version})`);
+    else if (status.state !== 'updated') toast.error(status.error || 'failed to update yt-dlp');
+  };
+
+  const handleChannelChange = (channel: 'nightly' | 'stable') => {
+    if (channel === ytdlpChannel) return;
+    setYtdlpChannel(channel);
+    handleUpdateYtdlp(channel);
   };
 
   const handleSoundEnabledChange = async (enabled: boolean) => {
@@ -243,6 +245,15 @@ const handleBrowse = async () => {
     toast.success(`theme set to ${theme}!`);
   };
 
+  const BACKGROUNDS: { id: Parameters<typeof setBackground>[0]; label: string }[] = [
+    { id: 'ferrofluid', label: 'ferrofluid' },
+    { id: 'heatwave', label: 'heatwave' },
+    { id: 'acid', label: 'acid squares' },
+    { id: 'fibers', label: 'ghost fibers' },
+    { id: 'patternwaves', label: 'pattern waves' },
+    { id: 'none', label: 'none' },
+  ];
+
   const handleAnimationComplete = () => {
   console.log('All letters have animated!');
 };
@@ -267,23 +278,25 @@ const handleBrowse = async () => {
         <section>
           <h2 className="text-xl font-semibold">appearance</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
-            select the application's color theme and visual aesthetic.
+            select the critter downloader's color theme
           </p>
 
           <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">active theme</span>
-              <span className="text-xs text-muted-foreground">instantly switch the visual palette.</span>
+              <span className="text-xs text-muted-foreground">swap dat shit</span>
             </div>
             
             <div className="flex flex-wrap gap-2 pt-1">
-              {['light', 'dark', 'midnight', 'forest', 'sunset', 'system'].map((t) => {
+              {['light', 'dark', 'midnight', 'forest', 'sunset', 'rose', 'berry', 'system'].map((t) => {
                 const themeColors: Record<string, string> = {
                   light: '#fafafa',
                   dark: '#18181b',
                   midnight: '#030712',
                   forest: '#064e3b',
                   sunset: '#7c2d12',
+                  rose: '#db2777',
+                  berry: '#831843',
                 };
                 
                 const dotBg = t === 'system' 
@@ -309,13 +322,35 @@ const handleBrowse = async () => {
                 );
               })}
             </div>
+
+            <div className="flex flex-col gap-0.5 border-t border-border/20 pt-3">
+              <span className="text-sm font-medium">background</span>
+              <span className="text-xs text-muted-foreground">
+                cool animated backgrounds. it follows your themes colors. "none" saves gpu usage
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {BACKGROUNDS.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => setBackground(b.id)}
+                  className={`text-xs px-3 py-2 rounded-lg font-medium transition-all border ${
+                    background === b.id
+                      ? 'bg-foreground text-background border-foreground shadow-sm'
+                      : 'bg-muted/30 text-muted-foreground border-border/50 hover:bg-muted/60 hover:text-foreground'
+                  }`}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
         <section>
           <h2 className="text-xl font-semibold">downloads</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
-            configure where files are stored and how bot-checks are bypassed.
+            configure where files are stored and how bot checks are bypassed
           </p>
 
           <div className="space-y-4">
@@ -324,7 +359,7 @@ const handleBrowse = async () => {
             <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">default download path</span>
-                <span className="text-xs text-muted-foreground">where your downloaded video and audio files are saved.</span>
+                <span className="text-xs text-muted-foreground">where your downloaded video and audio files are saved</span>
               </div>
               <div className="flex gap-2 pt-1">
                 <Input 
@@ -341,12 +376,34 @@ const handleBrowse = async () => {
               </div>
             </div>
 
+            {/* Simultaneous downloads */}
+            <div className="bg-muted/10 border border-border/40 rounded-xl p-4 flex items-center justify-between gap-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">downloads at once</span>
+                <span className="text-xs text-muted-foreground">how many queued downloads run at the same time. too many can get you rate limited!</span>
+              </div>
+              <div className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setMaxConcurrent(n)}
+                    className={`w-8 rounded-md py-1 text-xs transition-colors ${
+                      maxConcurrent === n ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-3.5 pt-3 border-t border-border/20">
               {/* Main Cookies Selector */}
               <div className="flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center">
-                    <label className="text-sm font-medium">cookies source (bypass bot check)</label>
+                    <label className="text-sm font-medium">cookies source (optional, only if youtube asks you to sign in)</label>
                     <Dialog>
                       <DialogTrigger asChild>
                         <Button 
@@ -539,7 +596,7 @@ const handleBrowse = async () => {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
-            play a cool little chime when your download is done.
+            play a cool little chime when your download is done
           </p>
 
           {soundEnabled && (
@@ -661,25 +718,50 @@ const handleBrowse = async () => {
         <section>
           <h2 className="text-xl font-semibold">updates</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
-            keep the backend downloading tool up to date.
+            keep the backend downloading tools up to date!
           </p>
 
           <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">yt-dlp downloading engine</span>
-                <span className="text-xs text-muted-foreground">updates are recommended if downloads start failing.</span>
+                <span className="text-xs text-muted-foreground">
+                  checked for updates every time the app opens.{ytdlp.version && ` currently v${ytdlp.version}.`}{deno.version && ` uses deno v${deno.version} for youtube.`}
+                </span>
               </div>
               <Button 
-                onClick={handleUpdateYtdlp} 
+                onClick={() => handleUpdateYtdlp()} 
                 disabled={updating}
                 variant="outline"
                 size="sm"
                 className="flex items-center gap-1.5 shrink-0 h-9"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${updating ? 'animate-spin' : ''}`} />
-                {updating ? 'updating...' : 'update yt-dlp'}
+                {updating ? 'checking...' : 'check now'}
               </Button>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t border-border/20 pt-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">update channel</span>
+                <span className="text-xs text-muted-foreground">
+                  nightly gets youtube fixes quickly within a day or two. stable doesnt get updated much, updating every few weeks.
+                </span>
+              </div>
+              <div className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5">
+                {(['nightly', 'stable'] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    disabled={updating}
+                    onClick={() => handleChannelChange(c)}
+                    className={`rounded-md px-3 py-1 text-xs transition-colors disabled:opacity-50 ${
+                      ytdlpChannel === c ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>

@@ -1,3 +1,28 @@
+<!-- old-version-warning: only older copies of the app show this block; new versions strip it out -->
+# ⚠️ BIG UPDATE: YOUR VERSION IS OUTDATED ⚠️
+
+**critterDownloader v1.3.0 is out, and this copy can't update itself.** download and run the new installer once, and from then on the app updates itself with one click.
+
+## 👉 [download the new version here](https://github.com/gaknippel/critterDownloader/releases/latest) 👈
+
+old versions may stop downloading as youtube changes things, so please update!
+
+<!-- /old-version-warning -->
+
+## v1.3.0 - december 2026
+- **`HUGE UPDATE!!!`** brand new look: redesigned home, download, about and settings pages, new fonts, animated background, and new themes (rose + berry!)
+- **download queue** with multiple downloads at once (pick how many in settings), each with its own progress bar and a cancel button
+- **download history** page with "show in folder" and "open link"
+- **paste a link from almost anywhere:** youtube, soundcloud, tiktok, instagram, x/twitter, reddit, twitch, bandcamp and 1800+ more sites
+- pick the file type: mp4 / mkv / webm for video, mp3 / m4a / opus / flac / wav for audio, plus a new **video only** mode
+- **the app now updates itself:** it tells you on launch when a new version is out, and one click installs it
+- yt-dlp now auto-updates every launch (nightly channel by default), and the app sets up deno so youtube downloads keep working
+- cookies are now optional, you only get asked if a site wants you signed in
+- remembers your window size and position, and the cat honks now. click it.
+
+---
+
+
 ## v1.2.3 - july 26, 2026
 - small UI overhaul, + you can now set a download complete notification chime!
 it can be a custom one or the default one.
@@ -87,15 +112,6 @@ it can be a custom one or the default one.
 - chill video downloader made with tauri and shadcnui!
 - no pesky ads or sketchy downloaders
 - fully open source
-
----
-
-## upcoming features 
-- [ ] download queue
-- [ ] multiple simultaneous downloads
-- [ ] playlist support
-- [ ] download history
-- [ ] video quality selection
 
 ---
 

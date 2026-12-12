@@ -1,36 +1,35 @@
-import { useState, useEffect, useRef } from 'react';
-import './Download.css'
-import SplitText from '../../components/SplitText'
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import SplitText from '../../components/SplitText';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
-import { Store } from '@tauri-apps/plugin-store';
 import { Button } from '@/components/ui/button';
-import { Loader2, History, Check, ChevronsUpDown, FolderOpen } from 'lucide-react';
-import { toast } from 'sonner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { invoke } from '@tauri-apps/api/core';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { Store } from '@tauri-apps/plugin-store';
 import { open } from '@tauri-apps/plugin-dialog';
+import { downloadDir } from '@tauri-apps/api/path';
+import { History, ChevronDown, FolderOpen, X, Link2 } from 'lucide-react';
+import { friendlyError, toastYtdlpError } from '@/lib/ytdlp-errors';
+import { toast } from 'sonner';
+import {
+  siYoutube, siSoundcloud, siTiktok, siInstagram, siX, siReddit, siTwitch, siBandcamp,
+  siVimeo, siFacebook, siBilibili, siBluesky, siTumblr, type SimpleIcon,
+} from 'simple-icons';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-
-import { downloadDir } from '@tauri-apps/api/path'; 
-import blackCat from '../../assets/blackCat.gif';
+import happyCat from '../../assets/happyCat.webm';
+import Honker from '@/components/Honker';
+import BrandIcon from '@/components/BrandIcon';
+import { useDownloadQueue, type Job, type Mode } from '@/components/download-queue';
 
 interface YtDlpFormat {
   format_id: string;
@@ -45,17 +44,75 @@ interface YtDlpFormat {
   fps: number | null;
 }
 
+// not every site provides every field
 interface YtDlpVideoInfo {
-  title: string;
-  thumbnail: string;
-  duration_string: string;
+  title?: string;
+  thumbnail?: string;
+  duration_string?: string;
   formats: YtDlpFormat[];
 }
 
-const extractResolutions = (formats: YtDlpFormat[]) => {
+// youtube/soundcloud get link cleanup; anything else goes straight to yt-dlp
+type Platform = 'youtube' | 'soundcloud' | 'other' | null;
+
+const MODE_LABELS: Record<Mode, string> = {
+  video: 'video + audio',
+  videoonly: 'video only',
+  audio: 'audio only',
+};
+
+const AUDIO_OPTIONS = [
+  { id: 'audio-320k', label: '320 kbps (best)' },
+  { id: 'audio-256k', label: '256 kbps (high)' },
+  { id: 'audio-192k', label: '192 kbps (medium)' },
+  { id: 'audio-128k', label: '128 kbps (standard)' },
+];
+
+const VIDEO_TYPES = ['mp4', 'mkv', 'webm'];
+const AUDIO_TYPES = ['mp3', 'm4a', 'opus', 'flac', 'wav'];
+const LOSSLESS = ['flac', 'wav'];
+
+// logos for well-known sites, matched by domain; unknown sites get a generic link icon
+const SITE_ICONS: [string, SimpleIcon][] = [
+  ['youtube.com', siYoutube], ['youtu.be', siYoutube], ['soundcloud.com', siSoundcloud],
+  ['tiktok.com', siTiktok], ['instagram.com', siInstagram], ['x.com', siX], ['twitter.com', siX],
+  ['reddit.com', siReddit], ['redd.it', siReddit], ['twitch.tv', siTwitch], ['bandcamp.com', siBandcamp],
+  ['vimeo.com', siVimeo], ['facebook.com', siFacebook], ['fb.watch', siFacebook],
+  ['bilibili.com', siBilibili], ['bsky.app', siBluesky], ['tumblr.com', siTumblr],
+];
+
+// accepts links with or without https://; only http(s) with a real-looking host
+const parseLink = (raw: string): URL | null => {
+  const t = raw.trim();
+  if (!t || /\s/.test(t)) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : 'https://' + t);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') ? url : null;
+  } catch {
+    return null;
+  }
+};
+
+const siteIcon = (url: URL | null) => {
+  const host = url?.hostname.toLowerCase();
+  return host ? SITE_ICONS.find(([d]) => host === d || host.endsWith('.' + d))?.[1] : undefined;
+};
+
+const YOUTUBE_REGEX = /^(https?:\/\/)?((www|m|music|gaming)\.)?(youtube\.com\/(watch\?|shorts\/|live\/|v\/|embed\/)|youtu\.be\/).+$/;
+const SOUNDCLOUD_REGEX = /^(https?:\/\/)?(((www|m)\.)?soundcloud\.com|on\.soundcloud\.com)\/.+$/;
+
+const detectPlatform = (raw: string): Platform => {
+  const t = raw.trim();
+  if (YOUTUBE_REGEX.test(t) || t.includes('youtube.com') || t.includes('youtu.be')) return 'youtube';
+  if (SOUNDCLOUD_REGEX.test(t) || t.includes('soundcloud.com')) return 'soundcloud';
+  return parseLink(t) ? 'other' : null;
+};
+
+const extractResolutions = (formats: YtDlpFormat[], webmOnly = false) => {
   const resolutionsMap = new Map<number, YtDlpFormat>();
-  
   formats.forEach(f => {
+    // webm only accepts vp9/av1 video
+    if (webmOnly && !/^(vp0?9|av01)/.test(f.vcodec)) return;
     if (f.height && f.vcodec !== 'none') {
       const existing = resolutionsMap.get(f.height);
       if (!existing || (f.filesize || f.filesize_approx || 0) > (existing.filesize || existing.filesize_approx || 0)) {
@@ -63,730 +120,512 @@ const extractResolutions = (formats: YtDlpFormat[]) => {
       }
     }
   });
-
-  return Array.from(resolutionsMap.values())
-    .sort((a, b) => (b.height || 0) - (a.height || 0));
+  return Array.from(resolutionsMap.values()).sort((a, b) => (b.height || 0) - (a.height || 0));
 };
 
-const YOUTUBE_REGEX = /^(https?:\/\/)?((www|m|music|gaming)\.)?(youtube\.com\/(watch\?|shorts\/|live\/|v\/|embed\/)|youtu\.be\/).+$/;
-const SOUNDCLOUD_REGEX = /^(https?:\/\/)?(((www|m)\.)?soundcloud\.com|on\.soundcloud\.com)\/.+$/;
-
-// YoutubeIcon has been removed in favor of official CDN SVGs
+const videoLabel = (f: YtDlpFormat) => {
+  const size = f.filesize || f.filesize_approx;
+  return [
+    `${f.height}p`,
+    f.ext,
+    f.fps ? `${f.fps}fps` : null,
+    size ? `~${Math.round(size / 1024 / 1024)} MB` : null,
+  ].filter(Boolean).join(' · ');
+};
 
 const sanitizeAndValidateUrl = (rawUrl: string): { isValid: boolean; sanitizedUrl: string; error?: string } => {
   const trimmed = rawUrl.trim();
-  if (!trimmed) {
-    return { isValid: false, sanitizedUrl: trimmed };
+  if (!trimmed) return { isValid: false, sanitizedUrl: trimmed };
+
+  const platform = detectPlatform(trimmed);
+  if (!platform) {
+    return { isValid: false, sanitizedUrl: trimmed, error: "that doesn't look like a link." };
+  }
+  if (platform === 'other') {
+    return { isValid: true, sanitizedUrl: parseLink(trimmed)!.toString() };
   }
 
-  const isYoutube = YOUTUBE_REGEX.test(trimmed) || 
-                    trimmed.includes('youtube.com') || 
-                    trimmed.includes('youtu.be');
-                    
-  const isSoundcloud = SOUNDCLOUD_REGEX.test(trimmed) || 
-                       trimmed.includes('soundcloud.com');
+  const toUrl = () => new URL(/^https?:\/\//i.test(trimmed) ? trimmed : 'https://' + trimmed);
 
-  if (!isYoutube && !isSoundcloud) {
-    return { 
-      isValid: false, 
-      sanitizedUrl: trimmed, 
-      error: 'please enter a valid youtube or soundcloud link.' 
-    };
-  }
-
-  if (isYoutube) {
-    if (
-      trimmed.includes('/playlist') || 
-      trimmed.includes('/channel/') || 
-      trimmed.includes('/c/') || 
-      trimmed.includes('/user/') || 
-      trimmed.includes('/@')
-    ) {
-      return { 
-        isValid: false, 
-        sanitizedUrl: trimmed, 
-        error: 'playlists and channels are not supported. please enter a single video link.' 
-      };
+  if (platform === 'youtube') {
+    if (['/playlist', '/channel/', '/c/', '/user/', '/@'].some(p => trimmed.includes(p))) {
+      return { isValid: false, sanitizedUrl: trimmed, error: 'playlists and channels are not supported. please enter a single video link.' };
     }
-
     try {
-      let urlString = trimmed;
-      if (!/^https?:\/\//i.test(urlString)) {
-        urlString = 'https://' + urlString;
-      }
-
-      const url = new URL(urlString);
-
+      const url = toUrl();
       if (url.pathname.includes('/watch')) {
         const videoId = url.searchParams.get('v');
         if (!videoId) {
-          return { 
-            isValid: false, 
-            sanitizedUrl: trimmed, 
-            error: 'playlist links are not supported. please enter a single video link.' 
-          };
+          return { isValid: false, sanitizedUrl: trimmed, error: 'playlist links are not supported. please enter a single video link.' };
         }
-        
         const cleanUrl = new URL(url.origin + url.pathname);
         cleanUrl.searchParams.set('v', videoId);
         const time = url.searchParams.get('t');
-        if (time) {
-          cleanUrl.searchParams.set('t', time);
-        }
+        if (time) cleanUrl.searchParams.set('t', time);
         return { isValid: true, sanitizedUrl: cleanUrl.toString() };
       }
-
       url.searchParams.delete('list');
       url.searchParams.delete('index');
       url.searchParams.delete('playnext');
-
       return { isValid: true, sanitizedUrl: url.toString() };
-    } catch (e) {
-      return { 
-        isValid: false, 
-        sanitizedUrl: trimmed, 
-        error: 'invalid URL format.' 
-      };
+    } catch {
+      return { isValid: false, sanitizedUrl: trimmed, error: 'invalid URL format.' };
     }
   }
 
-  if (isSoundcloud) {
-    try {
-      let urlString = trimmed;
-      if (!/^https?:\/\//i.test(urlString)) {
-        urlString = 'https://' + urlString;
-      }
-
-      const url = new URL(urlString);
-      
-      if (url.hostname === 'on.soundcloud.com' || url.hostname.endsWith('.on.soundcloud.com')) {
-        const cleanUrl = new URL(url.origin + url.pathname);
-        return { isValid: true, sanitizedUrl: cleanUrl.toString() };
-      }
-
-      const segments = url.pathname.split('/').filter(Boolean);
-      
-      if (segments.length !== 2) {
-        return {
-          isValid: false,
-          sanitizedUrl: trimmed,
-          error: 'soundcloud playlists, albums, sets, and profiles are not supported. please enter a single track link.'
-        };
-      }
-
-      const reservedWords = ['sets', 'stations', 'likes', 'tracks', 'albums', 'playlists', 'reposts', 'comments', 'groups', 'messages', 'popular', 'you'];
-      if (reservedWords.includes(segments[1].toLowerCase()) || reservedWords.includes(segments[0].toLowerCase())) {
-        return {
-          isValid: false,
-          sanitizedUrl: trimmed,
-          error: 'please enter a single track link.'
-        };
-      }
-
-      const cleanUrl = new URL(url.origin + url.pathname);
-      return { isValid: true, sanitizedUrl: cleanUrl.toString() };
-    } catch (e) {
-      return {
-        isValid: false,
-        sanitizedUrl: trimmed,
-        error: 'invalid SoundCloud URL.'
-      };
+  try {
+    const url = toUrl();
+    if (url.hostname === 'on.soundcloud.com' || url.hostname.endsWith('.on.soundcloud.com')) {
+      return { isValid: true, sanitizedUrl: new URL(url.origin + url.pathname).toString() };
     }
+    const segments = url.pathname.split('/').filter(Boolean);
+    if (segments.length !== 2) {
+      return { isValid: false, sanitizedUrl: trimmed, error: 'soundcloud playlists, albums, sets, and profiles are not supported. please enter a single track link.' };
+    }
+    const reservedWords = ['sets', 'stations', 'likes', 'tracks', 'albums', 'playlists', 'reposts', 'comments', 'groups', 'messages', 'popular', 'you'];
+    if (reservedWords.includes(segments[1].toLowerCase()) || reservedWords.includes(segments[0].toLowerCase())) {
+      return { isValid: false, sanitizedUrl: trimmed, error: 'please enter a single track link.' };
+    }
+    return { isValid: true, sanitizedUrl: new URL(url.origin + url.pathname).toString() };
+  } catch {
+    return { isValid: false, sanitizedUrl: trimmed, error: 'invalid SoundCloud URL.' };
   }
-
-  return { isValid: false, sanitizedUrl: trimmed };
 };
 
-const handleAnimationComplete = () => {
-  console.log('all letters have animated!');
-};
+const panel = 'rounded-xl border bg-background/60 backdrop-blur-sm';
+
+function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void; onRemove: () => void }) {
+  const active = job.status === 'queued' || job.status === 'downloading';
+  return (
+    <li className="flex items-center gap-3 rounded-lg p-2">
+      {job.thumbnail ? (
+        <img src={job.thumbnail} alt="" className="h-10 w-16 shrink-0 rounded-md border bg-muted object-cover" />
+      ) : (
+        <div className="h-10 w-16 shrink-0 rounded-md border bg-muted" />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="truncate text-sm" title={job.title}>{job.title}</p>
+        {job.status === 'downloading' ? (
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-150 ease-out"
+                style={{ width: `${job.progress}%` }}
+              />
+            </div>
+            <span className="shrink-0 text-[11px] text-muted-foreground">
+              {job.progress.toFixed(0)}%{job.speed && ` · ${job.speed}`}{job.eta && ` · ${job.eta}`}
+            </span>
+          </div>
+        ) : (
+          <p className={cn('truncate text-[11px]', job.status === 'error' ? 'text-destructive' : 'text-muted-foreground')} title={job.error}>
+            {job.status === 'queued' && `waiting · .${job.fileType}`}
+            {job.status === 'cancelled' && 'cancelled'}
+            {job.status === 'error' && friendlyError(job.error ?? '')}
+            {job.status === 'done' && (
+              <>
+                saved as .{job.fileType}
+                {job.filePath && (
+                  <>
+                    {' · '}
+                    <button onClick={() => revealItemInDir(job.filePath!)} className="underline underline-offset-2 hover:text-foreground">
+                      show in folder
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </p>
+        )}
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={active ? onCancel : onRemove}
+        title={active ? 'cancel' : 'remove'}
+        className="size-7 shrink-0 text-muted-foreground"
+      >
+        <X className="size-4" />
+      </Button>
+    </li>
+  );
+}
 
 export default function Download() {
+  const navigate = useNavigate();
   const [link, setLink] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [format, setFormat] = useState('video');
+  const [format, setFormat] = useState<Mode>('video');
   const [downloadPath, setDownloadPath] = useState<string | null>(null);
   const [pathHistory, setPathHistory] = useState<string[]>([]);
   const [store, setStore] = useState<Store | null>(null);
   const [videoInfo, setVideoInfo] = useState<YtDlpVideoInfo | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(false);
-  const [selectedFormatId, setSelectedFormatId] = useState<string>('');
-  const [videoComboboxOpen, setVideoComboboxOpen] = useState(false);
-  const [audioComboboxOpen, setAudioComboboxOpen] = useState(false);
-  const [cookiesBrowser, setCookiesBrowser] = useState('none');
-  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
-  const [downloadSpeed, setDownloadSpeed] = useState<string>('');
-  const [downloadEta, setDownloadEta] = useState<string>('');
+  const [selectedFormatId, setSelectedFormatId] = useState('');
+  const [videoType, setVideoType] = useState('mp4');
+  const [audioType, setAudioType] = useState('mp3');
 
   const { isValid: isValidLink, sanitizedUrl, error: validationError } = sanitizeAndValidateUrl(link);
-  const isYoutubeLink = YOUTUBE_REGEX.test(link.trim()) || link.includes('youtube.com') || link.includes('youtu.be');
-  const isSoundcloudLink = SOUNDCLOUD_REGEX.test(link.trim()) || link.includes('soundcloud.com');
-  const isDownloadDisabled = loading || loadingInfo || !isValidLink || (isValidLink && !videoInfo);
+  const platform = detectPlatform(link);
+  const linkIcon = siteIcon(parseLink(link));
+  // soundcloud, or any source yt-dlp found no video for (bandcamp, podcasts, ...)
+  const audioOnlySource = platform === 'soundcloud' || (!!videoInfo && extractResolutions(videoInfo.formats).length === 0);
+  const isDownloadDisabled = loadingInfo || !isValidLink || !videoInfo;
+  const { jobs, enqueue, cancel, remove, clearFinished } = useDownloadQueue();
+  const hasFinished = jobs.some(j => j.status !== 'queued' && j.status !== 'downloading');
+  const resolutions = useMemo(
+    () => (videoInfo ? extractResolutions(videoInfo.formats, videoType === 'webm') : []),
+    [videoInfo, videoType]
+  );
+  const fileType = format === 'audio' ? audioType : videoType;
+  const showQuality = format !== 'audio' || !LOSSLESS.includes(audioType);
 
-  // Auto-switch to audio format if SoundCloud link is detected
+  const qualityOptions = format === 'audio'
+    ? AUDIO_OPTIONS
+    : resolutions.map(f => ({ id: f.format_id, label: videoLabel(f) }));
+  const selectedQualityLabel = qualityOptions.find(o => o.id === selectedFormatId)?.label ?? 'select quality';
+
+  const handleFormatChange = (newFormat: Mode) => {
+    setFormat(newFormat);
+    if (newFormat === 'audio') setSelectedFormatId('audio-320k');
+    else setSelectedFormatId(resolutions[0]?.format_id ?? '');
+  };
+
   useEffect(() => {
-    if (isSoundcloudLink && format !== 'audio') {
-      handleFormatChange('audio');
+    if (format !== 'audio' && videoInfo && !resolutions.some(r => r.format_id === selectedFormatId)) {
+      setSelectedFormatId(resolutions[0]?.format_id ?? '');
     }
-  }, [link, isSoundcloudLink, format]);
+  }, [resolutions]);
 
-  // load download path from settings
+  const handleFileTypeChange = async (type: string) => {
+    const key = format === 'audio' ? 'audioType' : 'videoType';
+    (format === 'audio' ? setAudioType : setVideoType)(type);
+    await store?.set(key, type);
+    await store?.save();
+  };
+
+  // soundcloud is audio-only
   useEffect(() => {
-    const loadPath = async () => {
+    if (audioOnlySource && format !== 'audio') handleFormatChange('audio');
+  }, [link, audioOnlySource, format]);
+
+  // load download path, history and cookies setting
+  useEffect(() => {
+    const load = async () => {
       const newStore = await Store.load('settings.json');
       setStore(newStore);
       let savedPath = await newStore.get<string>('downloadPath');
-      
-      // if no path saved, set default to downloads folder
       if (!savedPath) {
-        savedPath = await downloadDir();  // downloads folder
+        savedPath = await downloadDir();
         await newStore.set('downloadPath', savedPath);
-        console.log('First launch - set default path:', savedPath);
       }
-      
       setDownloadPath(savedPath);
 
-      // load download path history
-      let history = await newStore.get<string[]>('pathHistory') || [];
-      history = history.filter(Boolean);
+      let history = (await newStore.get<string[]>('pathHistory') || []).filter(Boolean);
       if (savedPath && !history.includes(savedPath)) {
-        history.unshift(savedPath);
-        history = history.slice(0, 5);
+        history = [savedPath, ...history].slice(0, 5);
         await newStore.set('pathHistory', history);
       }
       setPathHistory(history);
-
-      // load cookies browser setting
-      const savedBrowser = await newStore.get<string>('cookiesBrowser') || 'none';
-      setCookiesBrowser(savedBrowser);
-
+      setVideoType(await newStore.get<string>('videoType') || 'mp4');
+      setAudioType(await newStore.get<string>('audioType') || 'mp3');
       await newStore.save();
     };
-    
-    loadPath();
+    load();
   }, []);
+
+  const saveDownloadPath = async (path: string, message: string) => {
+    if (!store) return;
+    setDownloadPath(path);
+    const history = [path, ...pathHistory.filter(p => p !== path)].slice(0, 5);
+    setPathHistory(history);
+    await store.set('downloadPath', path);
+    await store.set('pathHistory', history);
+    await store.save();
+    toast.success(message);
+  };
 
   const handleBrowse = async () => {
     try {
-      const selected = await open({
-        directory: true,
-        multiple: false,
-      });
-
-      if (selected && store) {
-        setDownloadPath(selected);
-        await store.set('downloadPath', selected);
-        
-        let history = await store.get<string[]>('pathHistory') || [];
-        history = [selected, ...history.filter(p => p !== selected)].slice(0, 5);
-        setPathHistory(history);
-        await store.set('pathHistory', history);
-        
-        await store.save();
-        toast.success('download path saved successfully!');
-      }
+      const selected = await open({ directory: true, multiple: false });
+      if (selected) await saveDownloadPath(selected, 'download path saved!');
     } catch (error) {
       console.error('Browse error:', error);
       toast.error('failed to select download path: ' + String(error));
     }
   };
 
-  const handleSelectHistoryPath = async (path: string) => {
-    if (store) {
-      setDownloadPath(path);
-      await store.set('downloadPath', path);
-      
-      let history = await store.get<string[]>('pathHistory') || [];
-      history = [path, ...history.filter(p => p !== path)].slice(0, 5);
-      setPathHistory(history);
-      await store.set('pathHistory', history);
-      
-      await store.save();
-      toast.success('download destination updated!');
-    }
-  };
-
-  // Keep a ref of format state to prevent stale closures inside useEffect fetchInfo
+  // keep latest format for the async fetch below
   const formatRef = useRef(format);
   useEffect(() => {
     formatRef.current = format;
   }, [format]);
 
-  const handleFormatChange = (newFormat: string) => {
-    setFormat(newFormat);
-    if (newFormat === 'audio') {
-      setSelectedFormatId('audio-320k');
-    } else if (newFormat === 'video' && videoInfo) {
-      const resolutions = extractResolutions(videoInfo.formats);
-      if (resolutions.length > 0) {
-        setSelectedFormatId(resolutions[0].format_id);
-      } else {
-        setSelectedFormatId('');
-      }
-    } else {
-      setSelectedFormatId('');
-    }
+  const getCookieArgs = async () => {
+    const activeStore = store || await Store.load('settings.json');
+    const browser = await activeStore.get<string>('cookiesBrowser') || 'none';
+    const file = await activeStore.get<string>('cookiesFilePath') || null;
+    return {
+      cookiesBrowser: browser === 'none' ? null : browser,
+      cookiesFile: browser === 'custom' ? file : null,
+    };
   };
 
-  // fetch video options when link changes
+  // fetch media info when the link changes (debounced)
   useEffect(() => {
-    if (isValidLink) {
-      const fetchInfo = async () => {
-        setLoadingInfo(true);
-        setVideoInfo(null);
-        setSelectedFormatId('');
-        try {
-          const activeStore = store || await Store.load('settings.json');
-          const currentBrowser = await activeStore.get<string>('cookiesBrowser') || 'none';
-          const cookiesFile = await activeStore.get<string>('cookiesFilePath') || null;
-          const result = await invoke('get_video_info', { 
-            url: sanitizedUrl,
-            cookiesBrowser: currentBrowser === 'none' ? null : currentBrowser,
-            cookiesFile: currentBrowser === 'custom' ? cookiesFile : null
-          });
-          const parsed: YtDlpVideoInfo = JSON.parse(String(result));
-          setVideoInfo(parsed);
-          
-          if (formatRef.current === 'audio') {
-            setSelectedFormatId('audio-320k');
-          } else {
-            const resolutions = extractResolutions(parsed.formats);
-            if (resolutions.length > 0) {
-              setSelectedFormatId(resolutions[0].format_id);
-            }
-          }
-        } catch (error) {
-          console.error('Failed to get video info:', error);
-          toast.error('failed to fetch video options: ' + String(error));
-        } finally {
-          setLoadingInfo(false);
-        }
-      };
-      
-      const timeoutId = setTimeout(fetchInfo, 600);
-      return () => clearTimeout(timeoutId);
-    } else {
+    if (!isValidLink) {
       setVideoInfo(null);
       setSelectedFormatId('');
       setLoadingInfo(false);
-    }
-  }, [link, isValidLink, sanitizedUrl]);
-
-  const handleDownload = async () => {
-    if (!isValidLink) {
-      toast.error(validationError || 'please enter a valid youtube link son');
       return;
     }
-
-    setLoading(true);
-    setDownloadProgress(0);
-    setDownloadSpeed('');
-    setDownloadEta('');
-
-    let unlisten: (() => void) | null = null;
-
-    try {
-      unlisten = await listen<{ progress: number; speed: string; eta: string }>('download-progress', (event) => {
-        setDownloadProgress(event.payload.progress);
-        setDownloadSpeed(event.payload.speed);
-        setDownloadEta(event.payload.eta);
-      });
-
-      const activeStore = store || await Store.load('settings.json');
-      const currentBrowser = await activeStore.get<string>('cookiesBrowser') || 'none';
-      const cookiesFile = await activeStore.get<string>('cookiesFilePath') || null;
-      const result = await invoke('download_video', {
-        url: sanitizedUrl,
-        format: format === 'audio' ? (selectedFormatId || 'audio-320k') : (selectedFormatId || 'video'),
-        downloadPath: downloadPath,
-        cookiesBrowser: currentBrowser === 'none' ? null : currentBrowser,
-        cookiesFile: currentBrowser === 'custom' ? cookiesFile : null
-      });
-      toast.success('download complete! :D stored in: ' + downloadPath);
-      console.log('download result : ', result);
-
-      const soundEnabled = await activeStore.get<boolean>('soundEnabled') !== false;
-      const soundType = await activeStore.get<string>('soundType') || 'default';
-      const soundFilePath = await activeStore.get<string>('soundFilePath') || '';
-      const soundVolume = await activeStore.get<number>('soundVolume');
-
-      if (soundEnabled) {
-        invoke('play_sound', {
-          soundPath: soundType === 'custom' ? soundFilePath : 'default',
-          volume: soundVolume !== undefined ? soundVolume : 0.5
-        }).catch(err => console.error('Failed to play completion sound:', err));
+    const fetchInfo = async () => {
+      setLoadingInfo(true);
+      setVideoInfo(null);
+      setSelectedFormatId('');
+      try {
+        const { cookiesBrowser, cookiesFile } = await getCookieArgs();
+        const result = await invoke('get_video_info', { url: sanitizedUrl, cookiesBrowser, cookiesFile });
+        const parsed: YtDlpVideoInfo = JSON.parse(String(result));
+        parsed.formats ??= [];
+        setVideoInfo(parsed);
+        setSelectedFormatId(
+          formatRef.current === 'audio' ? 'audio-320k' : extractResolutions(parsed.formats)[0]?.format_id ?? ''
+        );
+      } catch (error) {
+        console.error('Failed to get video info:', error);
+        toastYtdlpError('failed to fetch video options', error, () => navigate('/settings'));
+      } finally {
+        setLoadingInfo(false);
       }
+    };
+    const timeoutId = setTimeout(fetchInfo, 600);
+    return () => clearTimeout(timeoutId);
+  }, [link, isValidLink, sanitizedUrl]);
+
+  const handleDownload = () => {
+    if (!isValidLink || !videoInfo) {
+      toast.error(validationError || 'please enter a valid link');
+      return;
     }
-    catch (error) {
-      toast.error(String(error));
-      console.error('download error: ', error);
-    }
-    finally {
-      setLoading(false);
-      setDownloadProgress(null);
-      setDownloadSpeed('');
-      setDownloadEta('');
-      if (unlisten) {
-        unlisten();
-      }
-    }
+    enqueue({
+      url: sanitizedUrl,
+      title: videoInfo.title || sanitizedUrl,
+      thumbnail: videoInfo.thumbnail ?? '',
+      mode: format,
+      format: format === 'audio' ? (selectedFormatId || 'audio-320k') : (selectedFormatId || 'video'),
+      fileType,
+      downloadPath,
+    });
+    setLink('');
   };
 
   return (
-    <div className="download-page-wrapper">
-    <div className="download-welcome-container flex flex-col items-center">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-8 pb-10 pt-6">
+      <div className="flex items-center gap-3">
         <SplitText
           text="start downloading!"
-          className="download-welcome-message"
+          tag="h1"
+          className="w-fit rounded-md bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm"
           delay={15}
           duration={0.6}
           ease="power3.out"
           splitType="chars"
           from={{ opacity: 0, y: 40 }}
           to={{ opacity: 1, y: 0 }}
-          threshold={0.1}
-          rootMargin="-100px"
-          textAlign="center"
-          onLetterAnimationComplete={handleAnimationComplete}
+          textAlign="left"
         />
-        <img 
-          src={blackCat} 
-          alt="Black Cat" 
-          className="w-24 h-24 object-contain rounded-2xl mt-4 hover:scale-105 transition-transform duration-300"
-        />
-    </div>
-        
-    <div className="download-form-container">
-        <div className="flex flex-col w-full max-w-md m-auto space-y-5">
-          
-          {/* Format Selector (Segmented Pills) */}
-          <div className="flex bg-muted/40 p-0.5 rounded-lg border border-border/30 w-full max-w-[280px] mx-auto mt-2">
-            <button
-              type="button"
-              onClick={() => handleFormatChange('video')}
-              disabled={isSoundcloudLink}
-              className={`flex-1 text-xs py-2 rounded-md font-semibold transition-all ${
-                format === 'video'
-                  ? 'bg-background shadow-xs text-foreground border border-border/10'
-                  : 'text-muted-foreground hover:text-foreground disabled:opacity-30'
-              }`}
-            >
-              video + audio
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFormatChange('audio')}
-              className={`flex-1 text-xs py-2 rounded-md font-semibold transition-all ${
-                format === 'audio'
-                  ? 'bg-background shadow-xs text-foreground border border-border/10'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              audio only
-            </button>
-          </div>
+        <Honker>
+          <video src={happyCat} autoPlay loop muted playsInline className="size-16 rounded-2xl object-cover" />
+        </Honker>
+      </div>
 
-          {/* URL Input container */}
-          <div className="flex w-full items-center space-x-3">
-            <div className="relative flex-1 flex items-center">
-              {isYoutubeLink && (
-                <div className="absolute left-3.5 flex items-center justify-center pointer-events-none animate-in zoom-in-75 duration-200">
-                  <img 
-                    src="https://cdn.jsdelivr.net/gh/gilbarbara/logos@master/logos/youtube-icon.svg" 
-                    alt="YouTube logo" 
-                    className="w-5 h-5 object-contain"
-                  />
-                </div>
-              )}
-              {isSoundcloudLink && (
-                <div className="absolute left-3.5 flex items-center justify-center pointer-events-none animate-in zoom-in-75 duration-200">
-                  <img 
-                    src="https://cdn.jsdelivr.net/gh/gilbarbara/logos@master/logos/soundcloud.svg" 
-                    alt="SoundCloud logo" 
-                    className="w-5 h-5 object-contain"
-                  />
-                </div>
-              )}
-              <Input
-                type="text"
-                placeholder="enter youtube or soundcloud link"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                disabled={loading}
+      {/* link + format + quality */}
+      <section className={cn(panel, 'flex flex-col gap-3 p-4')}>
+        <div className="flex gap-2">
+          <div className="relative flex flex-1 items-center">
+            {platform && (
+              <span className="pointer-events-none absolute left-3.5 animate-in zoom-in-75 duration-200">
+                {linkIcon ? <BrandIcon icon={linkIcon} /> : <Link2 className="size-5 text-muted-foreground" />}
+              </span>
+            )}
+            <Input
+              type="text"
+              placeholder="paste a link from youtube, tiktok, instagram, and more"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isDownloadDisabled) handleDownload();
+              }}
+              autoFocus
+              className={cn('h-11 bg-background/70', platform ? 'pl-11' : 'pl-4')}
+            />
+          </div>
+          <Button onClick={handleDownload} disabled={isDownloadDisabled} className="h-11 px-6">
+            download
+          </Button>
+        </div>
+
+        {link.trim() !== '' && !isValidLink && (
+          <p className="text-xs text-destructive">{validationError}</p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative grid grid-cols-3 rounded-lg border bg-muted/50 p-0.5">
+            {/* sliding highlight; equal-width columns so it can move by its own width */}
+            <span
+              aria-hidden
+              className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-foreground shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+              style={{ transform: `translateX(${(Object.keys(MODE_LABELS) as Mode[]).indexOf(format) * 100}%)` }}
+            />
+            {(Object.keys(MODE_LABELS) as Mode[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => handleFormatChange(f)}
+                disabled={f !== 'audio' && audioOnlySource}
                 className={cn(
-                  "h-12 text-sm flex-1 transition-all duration-200",
-                  (isYoutubeLink || isSoundcloudLink) ? "pl-11 pr-4" : "px-4"
+                  'relative z-10 rounded-md px-3 py-1.5 text-xs transition-colors duration-200 active:scale-95 disabled:opacity-40',
+                  format === f ? 'text-background' : 'text-muted-foreground hover:text-foreground'
                 )}
-              />
-            </div>
-            <Button 
-              onClick={handleDownload} 
-              disabled={isDownloadDisabled}
-              size="lg"
-              className="h-12 px-6 font-bold text-sm shrink-0"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  downloading...
-                </>
-              ) : (
-                'download'
-              )}
-            </Button>
+              >
+                {MODE_LABELS[f]}
+              </button>
+            ))}
           </div>
 
-          {/* Validation/Playlist Notes */}
-          {link.trim() !== '' && !isValidLink ? (
-            <p className="text-[11px] text-destructive italic text-center mt-1">
-              {validationError}
-            </p>
-          ) : (
-            <p className="text-[11px] text-muted-foreground/60 italic text-center mt-1">
-              * playlist support coming soon maybe
-            </p>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 bg-background/70 text-xs">
+                .{fileType}
+                <ChevronDown className="size-3.5 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuLabel className="text-[11px] text-muted-foreground">file type</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={fileType} onValueChange={handleFileTypeChange}>
+                {(format === 'audio' ? AUDIO_TYPES : VIDEO_TYPES).map((t) => (
+                  <DropdownMenuRadioItem key={t} value={t} className="text-xs">
+                    {t}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-          {/* Cookies source warning */}
-          {cookiesBrowser === 'none' && (
-            <div className="text-[11px] text-amber-500/90 border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 rounded-lg text-center mt-1 font-medium flex items-center justify-center gap-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
-              <span>⚠️ cookies source is currently disabled! you might run into download blocks since youtube thinks you're a bot. configure it in settings.</span>
-            </div>
-          )}
-
-          {/* Download Progress Card */}
-          {loading && downloadProgress !== null && (
-            <div className="w-full mt-2 p-4 border border-border/40 rounded-xl bg-muted/10 backdrop-blur-sm flex flex-col gap-3 shadow-sm text-left animate-in fade-in slide-in-from-top-1 duration-200">
-              <div className="flex justify-between items-center text-xs font-semibold text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                  downloading media file...
-                </span>
-                <span className="font-mono text-foreground font-bold">
-                  {downloadProgress.toFixed(1)}%
-                </span>
-              </div>
-              
-              <div className="w-full bg-muted/40 h-2 rounded-full overflow-hidden border border-border/10">
-                <div 
-                  className="bg-primary h-full rounded-full transition-all duration-150 ease-out" 
-                  style={{ width: `${downloadProgress}%` }}
-                />
-              </div>
-
-              {(downloadSpeed || downloadEta) && (
-                <div className="flex justify-between text-[10px] text-muted-foreground/85 font-mono pt-0.5">
-                  <span className="truncate pr-2">speed: {downloadSpeed || 'calculating...'}</span>
-                  <span className="shrink-0">eta: {downloadEta || 'calculating...'}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Info Card / Loader */}
-          {loadingInfo && (
-            <div className="w-full mt-2 p-5 border border-border/40 rounded-xl bg-muted/10 backdrop-blur-sm flex items-center justify-center gap-3.5 shadow-sm animate-pulse">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              <span className="text-sm text-muted-foreground animate-pulse font-medium">fetching media options...</span>
-            </div>
-          )}
-
-          {/* Video Preview Card */}
-          {videoInfo && !loadingInfo && (
-            <div className="w-full mt-2 p-4 border border-border/40 rounded-xl bg-muted/10 backdrop-blur-sm flex flex-col gap-4 shadow-sm text-left animate-in fade-in duration-200">
-              <div className="flex gap-4 animate-in slide-in-from-top-1 duration-200">
-                <img 
-                  src={videoInfo.thumbnail} 
-                  alt={videoInfo.title} 
-                  className="w-28 h-16 object-cover rounded-lg border border-border bg-muted shrink-0 transition-transform duration-200 hover:scale-[1.02]"
-                />
-                <div className="flex-1 min-w-0 flex flex-col justify-center">
-                  <h4 className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">
-                    {videoInfo.title}
-                  </h4>
-                  <p className="text-xs text-muted-foreground mt-1 font-mono">
-                    duration: {videoInfo.duration_string}
-                  </p>
-                </div>
-              </div>
-
-              {format === 'video' && (
-                <div className="flex flex-col gap-1.5 pt-3 border-t border-border/20">
-                  <label className="text-xs text-muted-foreground font-semibold">
-                    select video quality
-                  </label>
-                  <Popover open={videoComboboxOpen} onOpenChange={setVideoComboboxOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={videoComboboxOpen}
-                        className="w-full justify-between h-9 px-3 bg-muted/20 hover:bg-muted/40 font-normal border border-input rounded-md text-xs"
-                      >
-                        <span className="truncate">
-                          {(() => {
-                            const selected = extractResolutions(videoInfo.formats).find(
-                              (f) => f.format_id === selectedFormatId
-                            );
-                            return selected
-                              ? `${selected.height}p (${selected.ext.toUpperCase()})${selected.fps ? ` ${selected.fps}fps` : ''}${selected.filesize || selected.filesize_approx ? ` ~${Math.round((selected.filesize || selected.filesize_approx || 0) / 1024 / 1024)}MB` : ''}`
-                              : "Select video quality...";
-                          })()}
-                        </span>
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-popover border border-border shadow-lg rounded-md overflow-hidden">
-                      <Command>
-                        <CommandList>
-                          <CommandEmpty>No formats found.</CommandEmpty>
-                          <CommandGroup>
-                            {extractResolutions(videoInfo.formats).map((f) => (
-                              <CommandItem
-                                key={f.format_id}
-                                value={`${f.height}p ${f.ext} ${f.fps || ''}`}
-                                onSelect={() => {
-                                  setSelectedFormatId(f.format_id);
-                                  setVideoComboboxOpen(false);
-                                }}
-                                className="flex items-center gap-2 px-2 py-1.5 cursor-pointer text-sm hover:bg-muted rounded-sm"
-                              >
-                                <Check
-                                  className={cn(
-                                    "h-4 w-4 shrink-0",
-                                    selectedFormatId === f.format_id ? "opacity-100" : "opacity-0"
-                                  )}
-                                />
-                                <span className="truncate">
-                                  {f.height}p ({f.ext.toUpperCase()}) {f.fps ? `${f.fps}fps` : ''} {f.filesize || f.filesize_approx ? `~${Math.round((f.filesize || f.filesize_approx || 0) / 1024 / 1024)}MB` : ''}
-                                </span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        </CommandList>
-                      </Command>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              )}
-
-              {format === 'audio' && (
-                <div className="flex flex-col gap-1.5 pt-3 border-t border-border/20">
-                  <label className="text-xs text-muted-foreground font-semibold">
-                    select audio quality
-                  </label>
-                  <Popover open={audioComboboxOpen} onOpenChange={setAudioComboboxOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={audioComboboxOpen}
-                        className="w-full justify-between h-9 px-3 bg-muted/20 hover:bg-muted/40 font-normal border border-input rounded-md text-xs"
-                      >
-                        <span className="truncate">
-                          {(() => {
-                            const options: Record<string, string> = {
-                              "audio-320k": "320kbps (Best Quality)",
-                              "audio-256k": "256kbps (High Quality)",
-                              "audio-192k": "192kbps (Medium Quality)",
-                              "audio-128k": "128kbps (Standard Quality)",
-                            };
-                            return options[selectedFormatId] || "Select audio quality...";
-                          })()}
-                        </span>
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-popover border border-border shadow-lg rounded-md overflow-hidden">
-                      <Command>
-                        <CommandList>
-                          <CommandEmpty>No qualities found.</CommandEmpty>
-                          <CommandGroup>
-                            {[
-                              { id: "audio-320k", label: "320kbps (Best Quality)" },
-                              { id: "audio-256k", label: "256kbps (High Quality)" },
-                              { id: "audio-192k", label: "192kbps (Medium Quality)" },
-                              { id: "audio-128k", label: "128kbps (Standard Quality)" },
-                            ].map((opt) => (
-                              <CommandItem
-                                key={opt.id}
-                                value={opt.label}
-                                onSelect={() => {
-                                  setSelectedFormatId(opt.id);
-                                  setAudioComboboxOpen(false);
-                                }}
-                                className="flex items-center gap-2 px-2 py-1.5 cursor-pointer text-sm hover:bg-muted rounded-sm"
-                              >
-                                <Check
-                                  className={cn(
-                                    "h-4 w-4 shrink-0",
-                                    selectedFormatId === opt.id ? "opacity-100" : "opacity-0"
-                                  )}
-                                />
-                                <span>{opt.label}</span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        </CommandList>
-                      </Command>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Download Destination Section */}
-          {downloadPath !== null && (
-            <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3 text-left animate-in fade-in duration-200">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">download destination</span>
-                <span className="text-xs text-muted-foreground">where your downloaded file will be saved.</span>
-              </div>
-              <div className="flex gap-2 pt-1">
-                <div className="relative flex-1 flex gap-2">
-                  <Input 
-                    id="download-path" 
-                    value={downloadPath} 
-                    placeholder="select a folder" 
-                    readOnly 
-                    className="text-xs font-mono h-9 bg-muted/20"
-                  />
-                  {pathHistory.length > 0 && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" title="Recent destinations">
-                          <History className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-[350px] max-w-[90vw] bg-popover border border-border shadow-lg p-1.5 rounded-lg">
-                        <div className="text-[10px] text-muted-foreground font-bold px-2 py-1 tracking-wider select-none border-b border-border/40 mb-1">
-                          recent destinations
-                        </div>
-                        {pathHistory.map((path, idx) => (
-                          <DropdownMenuItem 
-                            key={idx} 
-                            onClick={() => handleSelectHistoryPath(path)}
-                            className="text-xs font-mono py-1.5 px-2 hover:bg-muted/80 rounded cursor-pointer flex justify-between items-center group w-full"
-                          >
-                            <span className="truncate flex-1 text-left" title={path}>{path}</span>
-                            {path === downloadPath && <span className="text-[10px] text-emerald-500 font-bold ml-2 shrink-0 bg-emerald-500/10 px-1.5 py-0.5 rounded">active</span>}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </div>
-                <Button variant="outline" size="sm" onClick={handleBrowse} className="flex items-center gap-1.5 h-9 shrink-0">
-                  <FolderOpen className="h-4 w-4" />
-                  browse
+          {videoInfo && !loadingInfo && showQuality && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 bg-background/70 text-xs">
+                  {selectedQualityLabel}
+                  <ChevronDown className="size-3.5 opacity-60" />
                 </Button>
-              </div>
-            </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-56">
+                <DropdownMenuRadioGroup value={selectedFormatId} onValueChange={setSelectedFormatId}>
+                  {qualityOptions.map((o) => (
+                    <DropdownMenuRadioItem key={o.id} value={o.id} className="text-xs">
+                      {o.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
-    </div>
+      </section>
 
+      {/* preview / progress */}
+      {loadingInfo && (
+        <section className={cn(panel, 'flex gap-4 p-4')}>
+          <Skeleton className="h-16 w-28 shrink-0 rounded-lg" />
+          <div className="flex flex-1 flex-col justify-center gap-2">
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-3 w-1/4" />
+          </div>
+        </section>
+      )}
+
+      {videoInfo && !loadingInfo && (
+        <section className={cn(panel, 'flex flex-col gap-3 p-4 animate-in fade-in duration-200')}>
+          <div className="flex gap-4">
+            {videoInfo.thumbnail ? (
+              <img
+                src={videoInfo.thumbnail}
+                alt=""
+                className="h-16 w-28 shrink-0 rounded-lg border bg-muted object-cover"
+              />
+            ) : (
+              <div className="h-16 w-28 shrink-0 rounded-lg border bg-muted" />
+            )}
+            <div className="flex min-w-0 flex-1 flex-col justify-center">
+              <p className="line-clamp-2 text-sm leading-snug">{videoInfo.title || sanitizedUrl}</p>
+              {videoInfo.duration_string && (
+                <p className="mt-1 text-xs text-muted-foreground">{videoInfo.duration_string}</p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* queue */}
+      {jobs.length > 0 && (
+        <section className={cn(panel, 'flex flex-col p-2')}>
+          <div className="flex items-center justify-between px-2 pb-1 pt-0.5">
+            <h2 className="text-sm">queue</h2>
+            {hasFinished && (
+              <Button variant="ghost" size="sm" onClick={clearFinished} className="h-7 text-xs text-muted-foreground">
+                clear finished
+              </Button>
+            )}
+          </div>
+          <ul className="flex flex-col">
+            {jobs.map((job) => (
+              <QueueItem
+                key={job.id}
+                job={job}
+                onCancel={() => cancel(job.id)}
+                onRemove={() => remove(job.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* destination */}
+      {downloadPath !== null && (
+        <section className={cn(panel, 'flex items-center gap-2 p-2 pl-4')}>
+          <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+          <span className="flex-1 truncate text-xs text-muted-foreground" title={downloadPath}>
+            {downloadPath}
+          </span>
+          {pathHistory.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs">
+                  <History className="size-4" />
+                  recent locations
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80 max-w-[90vw]">
+                <DropdownMenuLabel className="text-[11px] text-muted-foreground">recent folders</DropdownMenuLabel>
+                {pathHistory.map((path) => (
+                  <DropdownMenuItem
+                    key={path}
+                    onClick={() => saveDownloadPath(path, 'download folder updated!')}
+                    className="justify-between gap-2 text-xs"
+                  >
+                    <span className="truncate" title={path}>{path}</span>
+                    {path === downloadPath && <span className="shrink-0 text-[10px] text-emerald-600">active</span>}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Button variant="outline" size="sm" onClick={handleBrowse} className="h-8 bg-background/70 text-xs">
+            change
+          </Button>
+        </section>
+      )}
     </div>
-  )
+  );
 }

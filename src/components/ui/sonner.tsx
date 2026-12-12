@@ -12,6 +12,8 @@ export function Toaster() {
     <Sonner
       className="toaster"
       position="bottom-right"
+      // sit above the status icons in the window corner
+      offset={{ bottom: 48, right: 16 }}
       icons={{
         success: <CircleCheckIcon className="size-5" />,
         info: <InfoIcon className="size-5" />,

@@ -4,6 +4,7 @@ import Home from './pages/Home/Home'
 import About from './pages/About/About'
 import Download from './pages/Download/Download'
 import Settings from './pages/Settings/Settings'
+import History from './pages/History/History'
 
 
 const router = createBrowserRouter([
@@ -22,6 +23,10 @@ const router = createBrowserRouter([
       {
         path: 'download',
         element: <Download />,
+      },
+      {
+        path: 'history',
+        element: <History />,
       },
       {
         path: 'settings',

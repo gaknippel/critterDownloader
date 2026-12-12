@@ -1,8 +1,9 @@
 import './About.css'
 import SplitText from '../../components/SplitText'
 import { open } from '@tauri-apps/plugin-shell'
-import { Github } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import BrandIcon from '@/components/BrandIcon'
+import { siYoutube, siGithub } from 'simple-icons'
 
 import {
   Accordion,
@@ -22,7 +23,13 @@ const items = [
     value: "item-2",
     trigger: "what is this app?",
     content:
-      "this is a media downloader! (for youtube & soundcloud at the moment) sick of all those sketchy websites or paid subscriptions for a basic feature? use this!",
+      "this is a media downloader! sick of all those sketchy websites or paid subscriptions for a basic feature? use this!",
+  },
+  {
+    value: "item-links",
+    trigger: "what links can i download?",
+    content:
+      "pretty much anything! youtube, soundcloud, tiktok, instagram, x/twitter, reddit, twitch, bandcamp, and a ton more, basically whatever yt-dlp supports (1800+ sites). just paste the link and it'll figure it out. some sites (like instagram) might want you to be signed in, so if it asks, set up cookies in settings. one video at a time, no playlists or profiles (yet).",
   },
   {
     value: "item-3",
@@ -49,7 +56,8 @@ export default function About() {
     <div className='about-page-wrapper'>
       <SplitText
         text="about this app"
-        className="about-welcome-message"
+        tag="h1"
+        className="mb-8 w-fit rounded-md bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm"
         delay={15}
         duration={0.6}
         ease="power3.out"
@@ -77,27 +85,38 @@ export default function About() {
         </Accordion>
 
         <div className="github-card mt-8 p-6 rounded-xl border bg-card/50 backdrop-blur-sm text-card-foreground shadow-md flex flex-col items-center gap-4 w-full text-center hover:shadow-lg transition-all duration-300">
-          <div 
-            className="p-3 bg-muted rounded-full text-foreground hover:scale-110 hover:bg-muted/80 transition-all duration-200 cursor-pointer shadow-inner" 
+          <img
+            src="https://github.com/gaknippel.png?size=160"
+            alt="gaknippel"
             onClick={handleGithubClick}
-          >
-            <Github size={32} />
-          </div>
+            className="size-20 rounded-full border bg-muted cursor-pointer shadow-md hover:scale-110 transition-transform duration-200"
+          />
           <div className="space-y-1.5">
             <h3 className="text-lg font-semibold tracking-tight">developed by gaknippel</h3>
             <p className="text-sm text-muted-foreground">
               check out my github profile for more projects, updates, or to request stuff from me :D
             </p>
           </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={handleGithubClick} 
-            className="gap-2 mt-2 hover:bg-primary hover:text-primary-foreground transition-all duration-300"
-          >
-            <Github size={16} />
-            github.com/gaknippel
-          </Button>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleGithubClick} 
+              className="gap-2 hover:bg-primary hover:text-primary-foreground transition-all duration-300"
+            >
+              <BrandIcon icon={siGithub} className="size-4" />
+              github.com/gaknippel
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => open('https://www.youtube.com/@crittercasting').catch(console.error)}
+              className="gap-2 hover:bg-primary hover:text-primary-foreground transition-all duration-300"
+            >
+              <BrandIcon icon={siYoutube} className="size-4" />
+              youtube.com/@crittercasting
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@
 
 
 
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -44,7 +45,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: 'Instrument Sans', sans-serif;
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-sans: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 :root {
@@ -264,6 +266,80 @@
   --patchNotes-BG: oklch(0.88 0.025 35);
 }
 
+/* soft blush background, rose-pink accents */
+.rose {
+  --background: oklch(0.97 0.015 350);
+  --foreground: oklch(0.22 0.03 350);
+  --card: oklch(0.985 0.01 350);
+  --card-foreground: oklch(0.22 0.03 350);
+  --popover: oklch(0.985 0.01 350);
+  --popover-foreground: oklch(0.22 0.03 350);
+  --primary: oklch(0.6 0.2 355);
+  --primary-foreground: oklch(0.985 0.005 350);
+  --secondary: oklch(0.92 0.03 350);
+  --secondary-foreground: oklch(0.22 0.03 350);
+  --muted: oklch(0.93 0.025 350);
+  --muted-foreground: oklch(0.48 0.04 350);
+  --accent: oklch(0.9 0.06 350);
+  --accent-foreground: oklch(0.22 0.03 350);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(0.985 0.005 350);
+  --border: oklch(0.86 0.04 350);
+  --input: oklch(0.9 0.03 350);
+  --ring: oklch(0.6 0.2 355);
+  --chart-1: oklch(0.6 0.2 355);
+  --chart-2: oklch(0.65 0.17 330);
+  --chart-3: oklch(0.7 0.14 15);
+  --chart-4: oklch(0.55 0.2 340);
+  --chart-5: oklch(0.72 0.12 5);
+  --sidebar: oklch(0.95 0.02 350);
+  --sidebar-foreground: oklch(0.25 0.03 350);
+  --sidebar-primary: oklch(0.6 0.2 355);
+  --sidebar-primary-foreground: oklch(0.985 0.005 350);
+  --sidebar-accent: oklch(0.9 0.04 350);
+  --sidebar-accent-foreground: oklch(0.22 0.03 350);
+  --sidebar-border: oklch(0.86 0.04 350);
+  --sidebar-ring: oklch(0.6 0.2 355);
+  --patchNotes-BG: oklch(0.92 0.03 350);
+}
+
+/* dark pink: deep plum-pink background, bright pink accents */
+.berry {
+  --background: oklch(0.17 0.025 350);
+  --foreground: oklch(0.95 0.02 350);
+  --card: oklch(0.21 0.03 350);
+  --card-foreground: oklch(0.95 0.02 350);
+  --popover: oklch(0.21 0.03 350);
+  --popover-foreground: oklch(0.95 0.02 350);
+  --primary: oklch(0.72 0.18 355);
+  --primary-foreground: oklch(0.18 0.03 350);
+  --secondary: oklch(0.27 0.04 350);
+  --secondary-foreground: oklch(0.95 0.02 350);
+  --muted: oklch(0.27 0.04 350);
+  --muted-foreground: oklch(0.72 0.04 350);
+  --accent: oklch(0.32 0.08 350);
+  --accent-foreground: oklch(0.95 0.02 350);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.98 0.01 350);
+  --border: oklch(0.36 0.05 350);
+  --input: oklch(0.32 0.05 350);
+  --ring: oklch(0.72 0.18 355);
+  --chart-1: oklch(0.72 0.18 355);
+  --chart-2: oklch(0.65 0.2 330);
+  --chart-3: oklch(0.7 0.15 10);
+  --chart-4: oklch(0.6 0.22 340);
+  --chart-5: oklch(0.75 0.12 5);
+  --sidebar: oklch(0.15 0.025 350);
+  --sidebar-foreground: oklch(0.88 0.02 350);
+  --sidebar-primary: oklch(0.72 0.18 355);
+  --sidebar-primary-foreground: oklch(0.18 0.03 350);
+  --sidebar-accent: oklch(0.27 0.04 350);
+  --sidebar-accent-foreground: oklch(0.95 0.02 350);
+  --sidebar-border: oklch(0.32 0.05 350);
+  --sidebar-ring: oklch(0.72 0.18 355);
+  --patchNotes-BG: oklch(0.27 0.04 350);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -272,6 +348,10 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
     font-weight: 500;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
   }
 
   button,
@@ -283,21 +363,27 @@
 }
 
   .cn-toast {
-    background: rgba(24, 24, 27,
-  0.88) !important;
-    backdrop-filter: blur(12px) !
-  important;
-    border: 1px solid rgba(255,
-  255, 255, 0.12) !important;
-    color: #f4f4f5 !important;
-    border-radius: 14px !
-  important;
+    background: color-mix(in oklab, var(--popover) 90%, transparent) !important;
+    backdrop-filter: blur(12px) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--popover-foreground) !important;
+    border-radius: 14px !important;
     padding: 1rem !important;
-    box-shadow: 0 10px 30px -10px
-  rgba(0, 0, 0, 0.45) !important;
-    font-family: var(--font-sans) !
-  important;
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3) !important;
+    font-family: var(--font-sans) !important;
     user-select: text !important;
+  }
+
+  .cn-toast [data-description],
+  .cn-toast-description {
+    color: var(--muted-foreground) !important;
+  }
+
+  /* action button (e.g. "settings") uses the theme's primary color */
+  .cn-toast [data-button] {
+    background: var(--primary) !important;
+    color: var(--primary-foreground) !important;
+    border-radius: 8px !important;
   }
 
   .toaster {
@@ -430,3 +516,16 @@
     border: 2px solid transparent;
     background-clip: padding-box;
   }
+
+/* floating "HONK!" from the download page cat */
+@keyframes honk-pop {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.4) rotate(var(--r)); }
+  20% { opacity: 1; transform: translate(calc(-50% + var(--x) * 0.4), -14px) scale(1.15) rotate(var(--r)); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), -44px) scale(1) rotate(calc(var(--r) * 1.6)); }
+}
+.honk-pop {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  animation: honk-pop 0.9s ease-out forwards;
+}

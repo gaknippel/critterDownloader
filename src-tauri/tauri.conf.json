@@ -26,17 +26,21 @@
   },
   "plugins": {
     "updater": {
-      "active": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgwNDJGMzU2NkM4MTZEOEMKUldTTWJZRnNWdk5DZ0dlU0xkOHo5cVF6eUw1cSs3VnZqWSsvWFptZHpLLzRwUmMxTnh0bjU5QXkK",
       "endpoints": [
         "https://github.com/gaknippel/critterDownloader/releases/latest/download/latest.json"
       ],
-      "dialog": true,
-      "pubkey": ""
+      "windows": {
+        "installMode": "passive"
+      }
     }
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "msi"
+    ],
+    "createUpdaterArtifacts": true,
     "resources": [
       "binaries/yt-dlp.exe",
       "binaries/ffmpeg.exe"

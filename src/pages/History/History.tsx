@@ -1,0 +1,77 @@
+import { open } from '@tauri-apps/plugin-shell'
+import { revealItemInDir } from '@tauri-apps/plugin-opener'
+import { ExternalLink, FolderOpen, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useDownloadQueue, type HistoryEntry } from '@/components/download-queue'
+
+const MODE_LABELS: Record<HistoryEntry['mode'], string> = {
+  video: 'video',
+  videoonly: 'video only',
+  audio: 'audio',
+}
+
+export default function History() {
+  const { history, removeHistory, clearHistory } = useDownloadQueue()
+
+  const showInFolder = (path: string) =>
+    revealItemInDir(path).catch(() => toast.error("couldn't find that file. it may have been moved or deleted."))
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-8 pb-10 pt-6">
+      <div className="flex items-end justify-between">
+        <h1 className="w-fit rounded-md bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm">
+          history
+        </h1>
+        {history.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={clearHistory} className="text-xs text-muted-foreground">
+            clear all
+          </Button>
+        )}
+      </div>
+
+      {history.length === 0 ? (
+        <p className="w-fit rounded-md bg-background/25 px-2 py-0.5 text-sm text-muted-foreground backdrop-blur-sm">
+          nothing downloaded yet. finished downloads show up here.
+        </p>
+      ) : (
+        <ul className="flex flex-col rounded-xl border bg-background/60 p-2 backdrop-blur-sm">
+          {history.map((item) => (
+            <li key={item.id} className="group flex items-center gap-3 rounded-lg p-2 hover:bg-muted/50">
+              {item.thumbnail ? (
+                <img src={item.thumbnail} alt="" className="h-10 w-16 shrink-0 rounded-md border bg-muted object-cover" />
+              ) : (
+                <div className="h-10 w-16 shrink-0 rounded-md border bg-muted" />
+              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="truncate text-sm" title={item.title}>{item.title}</p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {MODE_LABELS[item.mode]} · .{item.fileType} · {new Date(item.date).toLocaleString()}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center">
+                {item.filePath && (
+                  <Button variant="ghost" size="icon" title="show in folder" onClick={() => showInFolder(item.filePath)} className="size-8">
+                    <FolderOpen className="size-4" />
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon" title="open link" onClick={() => open(item.url)} className="size-8">
+                  <ExternalLink className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title="remove from history"
+                  onClick={() => removeHistory(item.id)}
+                  className="size-8 text-muted-foreground"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
