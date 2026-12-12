@@ -1,21 +1,33 @@
 # critterDownloader
 
-a simple media downloader (soundcloud & youtube for now).
+a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ other sites.
 
 <div align="center">
 
-![Critter Logo](public/critterDownloaderAd.gif)
+<video src="docs/media/cd1.webm" autoplay loop muted playsinline width="720"></video>
 
 </div>
 
 ## features
 
-- downloading video & audio in the BEST quality
-- no subscriptions
-- simple ui/ux
-- no dumb ads
-- ability to save to path
-- changeable themes
+- paste a link from pretty much anywhere: youtube, soundcloud, tiktok, instagram, x/twitter, reddit, twitch, bandcamp, and more
+- pick the quality and the file type: mp4 / mkv / webm for video, mp3 / m4a / opus / flac / wav for audio, or video only
+- download queue with multiple downloads at once, plus a download history
+- themes and animated backgrounds you can mix and match
+- updates itself (and yt-dlp) automatically
+- no subscriptions, no dumb ads, fully open source
+
+### pick your quality and file type
+
+<video src="docs/media/cd2.webm" autoplay loop muted playsinline width="720"></video>
+
+### download from almost any site
+
+<video src="docs/media/cd3.webm" autoplay loop muted playsinline width="720"></video>
+
+### themes and backgrounds
+
+<video src="docs/media/cd4.webm" autoplay loop muted playsinline width="720"></video>
 
 ## installation
 
@@ -27,9 +39,9 @@ after that the app updates itself: when a new version is out it tells you on lau
 
 ## usage
 
-1. paste a YouTube or Soundcloud link
-2. choose video or audio
-3. click download! easy!
+1. paste a link
+2. choose video + audio, video only, or audio only, then the quality and file type
+3. click download! easy! queue up as many as you want
 
 ## built with
 
