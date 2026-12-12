@@ -4,7 +4,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 
 <div align="center">
 
-<video src="docs/media/cd1.webm" autoplay loop muted playsinline width="720"></video>
+![critterDownloader home page](docs/media/cd1.webp)
 
 </div>
 
@@ -19,15 +19,15 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 
 ### pick your quality and file type
 
-<video src="docs/media/cd2.webm" autoplay loop muted playsinline width="720"></video>
+![picking quality and file type](docs/media/cd2.webp)
 
 ### download from almost any site
 
-<video src="docs/media/cd3.webm" autoplay loop muted playsinline width="720"></video>
+![downloading from different sites](docs/media/cd3.webp)
 
 ### themes and backgrounds
 
-<video src="docs/media/cd4.webm" autoplay loop muted playsinline width="720"></video>
+![switching themes and backgrounds](docs/media/cd4.webp)
 
 ## installation
 
