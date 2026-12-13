@@ -9,6 +9,11 @@ old versions may stop downloading as youtube changes things, so please update!
 
 <!-- /old-version-warning -->
 
+## v1.4.1 - december 2026
+- fixed "edit audio" and "show in folder" not finding downloads with special characters in the title (accents, emoji, japanese text, or a ":")
+
+---
+
 ## v1.4.0 - december 2026
 - **`AUDIO EDITOR!!!`** hit "edit audio" on any audio download (or drag in any audio file): see the waveform, trim the delay at the start, fix the volume (or hit normalize), split a pack of sound effects into separate files, and export. comes with premiere-style level meters and an oscilloscope
 - master volume and zoom buttons in the top left (zoom also works with ctrl +/-)

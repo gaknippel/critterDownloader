@@ -55,12 +55,18 @@ after that the app updates itself: when a new version is out it tells you on lau
 
 ## shipping an update (for me)
 
-`.\ship.ps1 1.3.0 "what changed"` bumps the version, builds the signed installer, and creates release `v1.3.0` with the installer and `latest.json`. installed copies offer it on their next start. commit and push the version bump + `latest.json` afterwards.
+`.\ship.ps1 x.y.z "what changed"` bumps the version, builds the signed installer, and creates release `vx.y.z` with the installer and `latest.json`. installed copies offer it on their next start. commit and push the version bump + `latest.json` afterwards.
 
 needs the signing key and its password file at `%USERPROFILE%\.tauri\critterdownloader.key` + `critterdownloader.key.password` (back both up, without them you can't ship updates to existing installs), `gh` logged in, and `src-tauri\binaries\yt-dlp.exe` + `ffmpeg.exe`.
 
 ---
+
 # patch notes!
+## v1.4.1 - december 2026
+- fixed "edit audio" and "show in folder" not finding downloads with special characters in the title (accents, emoji, japanese text, or a ":")
+
+---
+
 ## v1.4.0 - december 2026
 - **`AUDIO EDITOR!!!`** hit "edit audio" on any audio download (or drag in any audio file): see the waveform, trim the delay at the start, fix the volume (or hit normalize), split a pack of sound effects into separate files, and export. comes with premiere-style level meters and an oscilloscope
 - master volume and zoom buttons in the top left (zoom also works with ctrl +/-)
@@ -71,7 +77,6 @@ needs the signing key and its password file at `%USERPROFILE%\.tauri\critterdown
 - a proper crash screen with reload / copy error / report buttons, and a slimmer sidebar
 
 ---
-
 
 ## v1.3.0 - december 2026
 - **`HUGE UPDATE!!!`** brand new look: redesigned home, download, about and settings pages, new fonts, animated background, and new themes (rose + berry!)
@@ -92,42 +97,35 @@ it can be a custom one or the default one.
 
 ---
 
-
 ## v1.2.2 - july 3, 2026
 - soundcloud links are supported now! also refined the link filtering feature.
 
 ---
-
 
 ## v1.2.1 - june 28, 2026
 - added an option to use cookies from your browser if signed in on youtube to bypass youtube's bot-checking encryptions. still in beta so it might be broken. 
 
 ---
 
-
 ## v1.2.0 - june 28, 2026
 - quick fix to patch 1.1.9. added a file destination history for quick access, + ui fixes
 
 ---
 
-
 ## v1.1.9 - june 27, 2026
-- **`MAJOR UPDATE!!!`** app now checks for updates via latest.json in relases, user can now select quality of chosen video and/or audio, user can now also change the download path in the download path instead of going to settings, and the update ytp-dl actually works now, + various QOL & UI improvements.
+- **`MAJOR UPDATE!!!`** app now checks for updates via latest.json in releases, user can now select quality of chosen video and/or audio, user can now also change the download path in the download path instead of going to settings, and the update yt-dlp button actually works now, + various QOL & UI improvements.
 
 ---
-
 
 ## v1.1.8 - april 17, 2026
 - upgraded the toast feature from sonner, and changed the font for the entire app.
 
 ---
 
-
 ## v1.1.7 - april 6, 2026
 - added a feature where download path is automatically set to C:/Downloads if the user launches the app for the first time, fixing the null download path issue.
 
 ---
-
 
 ## v1.1.6 - february 28, 2026
 - added ffmpeg feature which combines audio and video together seamlessly
@@ -188,6 +186,5 @@ it can be a custom one or the default one.
 ## follow my main on YouTube!
 [My channel:](https://www.youtube.com/@crittercasting) i make souls-like videos and shorts, and just clips of me and my friends messing around 😃
 
-
-<img src="https://github.com/gaknippel/AEAIHelper/blob/main/src/js/assets/steamhappy-steam.gif"
+<img src="https://github.com/gaknippel/AEAIHelper/raw/main/src/js/assets/steamhappy-steam.gif"
 alt="steam happy :D" title="happy :D" width="200" height="150"/>
