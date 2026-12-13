@@ -22,6 +22,8 @@ export interface FerrofluidProps extends HTMLAttributes<HTMLDivElement> {
   mouseRadius?: number;
   mouseDampening?: number;
   clickPulse?: boolean;
+  /** fires a ripple from a random spot near the middle whenever this number changes (e.g. a beat counter) */
+  pulseSignal?: number;
   intro?: boolean;
   lightMode?: boolean;
   transparent?: boolean;
@@ -511,6 +513,7 @@ const Ferrofluid = ({
   mouseRadius = 0.22,
   mouseDampening = 0.15,
   clickPulse = true,
+  pulseSignal,
   intro = true,
   lightMode = false,
   transparent = true,
@@ -526,6 +529,7 @@ const Ferrofluid = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const pulseRef = useRef<(() => void) | null>(null);
   const settings: Settings = {
     colors: Array.isArray(colors) && colors.length ? colors.slice(0, 3) : ['#ffffff'],
     speed: Math.max(0, speed),
@@ -917,6 +921,13 @@ const Ferrofluid = ({
     resize();
 
     let lastDpr = settingsRef.current.dpr;
+    pulseRef.current = () => {
+      if (reduce) return;
+      [pulse.x, pulse.y] = groundAt((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.6);
+      pulse.age = 0;
+      wake();
+    };
+
     wakeRef.current = () => {
       const s = settingsRef.current;
       if (s.dpr !== lastDpr) {
@@ -930,6 +941,7 @@ const Ferrofluid = ({
     return () => {
       cancelAnimationFrame(raf);
       wakeRef.current = null;
+      pulseRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
@@ -952,6 +964,10 @@ const Ferrofluid = ({
   useEffect(() => {
     wakeRef.current?.();
   });
+
+  useEffect(() => {
+    if (pulseSignal) pulseRef.current?.();
+  }, [pulseSignal]);
 
   return (
     <div

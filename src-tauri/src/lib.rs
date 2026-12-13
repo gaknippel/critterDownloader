@@ -749,6 +749,87 @@ async fn install_update(app: tauri::AppHandle, pending: tauri::State<'_, update:
     update::install(&app, &pending).await
 }
 
+// ---- audio editor: hand a file to the webview (it decodes/plays/analyzes), and cut + re-level it with ffmpeg ----
+
+const EDITABLE_AUDIO: [&str; 7] = ["mp3", "m4a", "aac", "opus", "ogg", "flac", "wav"];
+// shortcut: the webview decodes the whole file into memory (~10x the file size); fine for sfx and songs, not hour-long mixes
+const MAX_AUDIO_BYTES: u64 = 200 * 1024 * 1024;
+
+fn audio_ext(path: &std::path::Path) -> Result<String, String> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if EDITABLE_AUDIO.contains(&ext.as_str()) { Ok(ext) } else { Err(format!("Not an audio file the editor supports: .{}", ext)) }
+}
+
+#[command]
+async fn read_audio_file(path: String) -> Result<tauri::ipc::Response, String> {
+    let path = std::path::PathBuf::from(path);
+    audio_ext(&path)?;
+    let size = std::fs::metadata(&path).map_err(|e| format!("Can't open file: {}", e))?.len();
+    if size > MAX_AUDIO_BYTES {
+        return Err("That file is too big for the editor (over 200 MB).".to_string());
+    }
+    let bytes = tokio::fs::read(&path).await.map_err(|e| format!("Can't read file: {}", e))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[command]
+async fn export_audio(
+    app_handle: tauri::AppHandle,
+    input: String,
+    start: f64,
+    end: f64,
+    gain_db: f64,
+    suffix: String,
+) -> Result<String, String> {
+    let input = std::path::PathBuf::from(input);
+    let ext = audio_ext(&input)?;
+    if !(start.is_finite() && end.is_finite() && gain_db.is_finite()) || start < 0.0 || end <= start {
+        return Err("Invalid selection.".to_string());
+    }
+    if suffix.is_empty() || suffix.contains(['/', '\\', ':']) || suffix.contains("..") {
+        return Err("Invalid file name.".to_string());
+    }
+    let ffmpeg = find_ffmpeg(&app_handle).ok_or("FFmpeg not found.")?;
+    let dir = input.parent().ok_or("Invalid file path.")?.to_path_buf();
+    let stem = input.file_stem().and_then(|s| s.to_str()).ok_or("Invalid file name.")?.to_string();
+
+    // "name (edit).mp3", then "name (edit) (2).mp3", ... never overwrite anything
+    let mut output = dir.join(format!("{} {}.{}", stem, suffix, ext));
+    let mut n = 2;
+    while output.exists() {
+        output = dir.join(format!("{} {} ({}).{}", stem, suffix, n, ext));
+        n += 1;
+    }
+
+    let out = output.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut cmd = quiet_command(std::path::Path::new(&ffmpeg));
+        cmd.arg("-n")
+            .arg("-ss").arg(format!("{:.3}", start))
+            .arg("-to").arg(format!("{:.3}", end))
+            .arg("-i").arg(&input)
+            .arg("-vn")
+            .arg("-af").arg(format!("volume={:.2}dB", gain_db));
+        // keep quality high when re-encoding lossy formats
+        match ext.as_str() {
+            "mp3" => { cmd.args(["-c:a", "libmp3lame", "-b:a", "320k"]); }
+            "m4a" | "aac" => { cmd.args(["-c:a", "aac", "-b:a", "256k"]); }
+            "opus" => { cmd.args(["-c:a", "libopus", "-b:a", "192k"]); }
+            "ogg" => { cmd.args(["-c:a", "libvorbis", "-q:a", "6"]); }
+            _ => {} // flac / wav: lossless defaults
+        }
+        let result = cmd.arg(&out).output().map_err(|e| format!("Failed to run ffmpeg: {}", e))?;
+        if result.status.success() {
+            Ok(out.to_string_lossy().to_string())
+        } else {
+            let err = String::from_utf8_lossy(&result.stderr);
+            Err(err.lines().last().unwrap_or("ffmpeg failed").to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Task failed: {}", e))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let (stream, stream_handle) = match rodio::OutputStream::try_default() {
@@ -774,7 +855,7 @@ pub fn run() {
         .manage(audio_state)
         .manage(Downloads::default())
         .manage(update::Pending::default())
-        .invoke_handler(tauri::generate_handler![check_update, install_update, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
+        .invoke_handler(tauri::generate_handler![check_update, install_update, read_audio_file, export_audio, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 

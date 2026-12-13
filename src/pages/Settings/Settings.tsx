@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { getMasterVolume, setMasterVolume, useMasterVolume } from '@/lib/volume';
+import Hint from '@/components/Hint';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +29,7 @@ import { useDownloadQueue } from '@/components/download-queue';
 export default function Settings() {
 
   const { theme, setTheme, background, setBackground } = useTheme();
+  const masterVolume = useMasterVolume();
   const { maxConcurrent, setMaxConcurrent, ytdlp, ytdlpChannel, setYtdlpChannel, checkYtdlp, deno } = useDownloadQueue();
   const [downloadPath, setDownloadPath] = useState('');
   const [cookiesBrowser, setCookiesBrowser] = useState('none');
@@ -199,7 +202,7 @@ const handleBrowse = async () => {
     try {
       await invoke('play_sound', { 
         soundPath: soundType === 'custom' ? soundFilePath : 'default',
-        volume: soundVolume
+        volume: soundVolume * getMasterVolume()
       });
     } catch (error) {
       toast.error('failed to play test sound: ' + String(error));
@@ -405,16 +408,18 @@ const handleBrowse = async () => {
                   <div className="flex items-center">
                     <label className="text-sm font-medium">cookies source (optional, only if youtube asks you to sign in)</label>
                     <Dialog>
-                      <DialogTrigger asChild>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-6 w-6 ml-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted shrink-0" 
-                          title="how to export cookies"
-                        >
-                          <HelpCircle className="h-4 w-4" />
-                        </Button>
-                      </DialogTrigger>
+                      <Hint label="how to export cookies">
+                        <DialogTrigger asChild>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 ml-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted shrink-0" 
+                            aria-label="how to export cookies"
+                          >
+                            <HelpCircle className="h-4 w-4" />
+                          </Button>
+                        </DialogTrigger>
+                      </Hint>
                       <DialogContent className="max-w-md border border-border shadow-xl">
                         <DialogHeader>
                           <DialogTitle className="text-base font-semibold flex items-center gap-2">
@@ -561,13 +566,15 @@ const handleBrowse = async () => {
                         className="text-xs font-mono pr-8 h-9"
                       />
                       {cookiesFilePath && (
-                        <button 
-                          className="absolute right-2.5 text-muted-foreground hover:text-destructive transition-colors" 
-                          onClick={handleClearCookiesFilePath}
-                          title="Clear cookies file"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <Hint label="clear cookies file">
+                          <button 
+                            className="absolute right-2.5 text-muted-foreground hover:text-destructive transition-colors" 
+                            onClick={handleClearCookiesFilePath}
+                            aria-label="clear cookies file"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </Hint>
                       )}
                     </div>
                     <Button variant="outline" size="sm" onClick={handleBrowseCookiesFile} className="flex items-center gap-1.5 h-9">
@@ -581,6 +588,27 @@ const handleBrowse = async () => {
                 </div>
               )}
             </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold">master volume</h2>
+          <p className="text-xs text-muted-foreground mt-1 mb-3">
+            volume of every sound the app plays: the download chime, honks, and audio editor playback. doesn't change your files.
+          </p>
+          <div className="bg-muted/10 border border-border/40 rounded-xl p-4 flex items-center gap-3">
+            {masterVolume === 0 ? <VolumeX className="h-4 w-4 text-muted-foreground" /> : <Volume2 className="h-4 w-4 text-muted-foreground" />}
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={masterVolume}
+              onChange={(e) => setMasterVolume(Number(e.target.value))}
+              className="flex-1 accent-primary"
+              aria-label="master volume"
+            />
+            <span className="w-10 text-right text-sm tabular-nums">{Math.round(masterVolume * 100)}%</span>
           </div>
         </section>
 
@@ -694,13 +722,15 @@ const handleBrowse = async () => {
                         className="text-xs font-mono pr-8 h-9"
                       />
                       {soundFilePath && (
-                        <button 
-                          className="absolute right-2.5 text-muted-foreground hover:text-destructive transition-colors" 
-                          onClick={handleClearSoundFile}
-                          title="Clear custom sound"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <Hint label="clear custom sound">
+                          <button 
+                            className="absolute right-2.5 text-muted-foreground hover:text-destructive transition-colors" 
+                            onClick={handleClearSoundFile}
+                            aria-label="clear custom sound"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </Hint>
                       )}
                     </div>
                     <Button variant="outline" size="sm" onClick={handleBrowseSoundFile} className="flex items-center gap-1.5 h-9">

@@ -1,6 +1,8 @@
 import { open } from '@tauri-apps/plugin-shell'
+import Hint from '@/components/Hint'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
-import { ExternalLink, FolderOpen, X } from 'lucide-react'
+import { AudioWaveform, ExternalLink, FolderOpen, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useDownloadQueue, type HistoryEntry } from '@/components/download-queue'
@@ -13,6 +15,7 @@ const MODE_LABELS: Record<HistoryEntry['mode'], string> = {
 
 export default function History() {
   const { history, removeHistory, clearHistory } = useDownloadQueue()
+  const navigate = useNavigate()
 
   const showInFolder = (path: string) =>
     revealItemInDir(path).catch(() => toast.error("couldn't find that file. it may have been moved or deleted."))
@@ -44,29 +47,50 @@ export default function History() {
                 <div className="h-10 w-16 shrink-0 rounded-md border bg-muted" />
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <p className="truncate text-sm" title={item.title}>{item.title}</p>
+                <Hint label={item.title}>
+                  <p className="truncate text-sm">{item.title}</p>
+                </Hint>
                 <p className="truncate text-[11px] text-muted-foreground">
                   {MODE_LABELS[item.mode]} · .{item.fileType} · {new Date(item.date).toLocaleString()}
                 </p>
               </div>
               <div className="flex shrink-0 items-center">
                 {item.filePath && (
-                  <Button variant="ghost" size="icon" title="show in folder" onClick={() => showInFolder(item.filePath)} className="size-8">
-                    <FolderOpen className="size-4" />
-                  </Button>
+                  <Hint label="show in folder">
+                    <Button variant="ghost" size="icon" aria-label="show in folder" onClick={() => showInFolder(item.filePath)} className="size-8">
+                      <FolderOpen className="size-4" />
+                    </Button>
+                  </Hint>
                 )}
-                <Button variant="ghost" size="icon" title="open link" onClick={() => open(item.url)} className="size-8">
-                  <ExternalLink className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="remove from history"
-                  onClick={() => removeHistory(item.id)}
-                  className="size-8 text-muted-foreground"
-                >
-                  <X className="size-4" />
-                </Button>
+                {item.filePath && item.mode === 'audio' && (
+                  <Hint label="edit audio">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="edit audio"
+                      onClick={() => navigate(`/editor?file=${encodeURIComponent(item.filePath)}`)}
+                      className="size-8"
+                    >
+                      <AudioWaveform className="size-4" />
+                    </Button>
+                  </Hint>
+                )}
+                <Hint label="open link">
+                  <Button variant="ghost" size="icon" aria-label="open link" onClick={() => open(item.url)} className="size-8">
+                    <ExternalLink className="size-4" />
+                  </Button>
+                </Hint>
+                <Hint label="remove from history">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="remove from history"
+                    onClick={() => removeHistory(item.id)}
+                    className="size-8 text-muted-foreground"
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </Hint>
               </div>
             </li>
           ))}

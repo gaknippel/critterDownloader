@@ -5,13 +5,21 @@ import About from './pages/About/About'
 import Download from './pages/Download/Download'
 import Settings from './pages/Settings/Settings'
 import History from './pages/History/History'
+import Editor from './pages/Editor/Editor'
+import ErrorScreen from './components/ErrorScreen'
 
 
 const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    // the app shell itself crashed: full-window error screen (with its own title bar)
+    errorElement: <ErrorScreen standalone />,
     children: [
+      {
+        // a page crashed: error screen in place of the page, title bar + sidebar keep working
+        errorElement: <ErrorScreen />,
+        children: [
       {
         index: true,
         element: <Home />,
@@ -29,8 +37,14 @@ const router = createBrowserRouter([
         element: <History />,
       },
       {
+        path: 'editor',
+        element: <Editor />,
+      },
+      {
         path: 'settings',
         element: <Settings />,
+      },
+        ],
       },
     ],
   },

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { getMasterVolume } from "@/lib/volume"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { Store } from "@tauri-apps/plugin-store"
@@ -218,7 +219,13 @@ export function DownloadQueueProvider({ children }: { children: React.ReactNode 
         videoOnly: job.mode === "videoonly",
       })
       update(job.id, { status: "done", progress: 100, filePath })
-      toast.success(`downloaded "${job.title}"`)
+      toast.success(`downloaded "${job.title}"`, {
+        // audio can go straight into the editor (trim the delay, fix the volume, split sounds)
+        action:
+          job.mode === "audio" && filePath
+            ? { label: "edit audio", onClick: () => navigate(`/editor?file=${encodeURIComponent(filePath)}`) }
+            : undefined,
+      })
 
       const entry: HistoryEntry = {
         id: job.id,
@@ -240,7 +247,7 @@ export function DownloadQueueProvider({ children }: { children: React.ReactNode 
         const soundVolume = await settings.get<number>("soundVolume")
         invoke("play_sound", {
           soundPath: soundType === "custom" ? soundFilePath : "default",
-          volume: soundVolume ?? 0.5,
+          volume: (soundVolume ?? 0.5) * getMasterVolume(),
         }).catch((err) => console.error("Failed to play completion sound:", err))
       }
     } catch (error) {

@@ -1,7 +1,5 @@
-import { Download, Info, Home, Settings, Github, History } from "lucide-react"
+import { Download, Info, Home, Settings, Github, History, AudioWaveform } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
-import { getVersion } from "@tauri-apps/api/app"
-import { useEffect, useState } from "react"
 
 import {
   Sidebar,
@@ -18,6 +16,7 @@ const items = [
   { title: "home", url: "/", icon: Home },
   { title: "download", url: "/download", icon: Download },
   { title: "history", url: "/history", icon: History },
+  { title: "editor", url: "/editor", icon: AudioWaveform },
   { title: "about", url: "/about", icon: Info },
   { title: "settings", url: "/settings", icon: Settings },
 ]
@@ -35,11 +34,6 @@ const links = [
 
 export function AppSidebar() {
   const { pathname } = useLocation()
-  const [version, setVersion] = useState("")
-
-  useEffect(() => {
-    getVersion().then(setVersion)
-  }, [])
 
   return (
     <Sidebar collapsible="icon" className="pt-10">
@@ -80,11 +74,6 @@ export function AppSidebar() {
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
-        {version && (
-          <span className="px-3 text-[11px] text-muted-foreground/70 group-data-[collapsible=icon]:hidden">
-            v{version}
-          </span>
-        )}
       </SidebarFooter>
     </Sidebar>
   )

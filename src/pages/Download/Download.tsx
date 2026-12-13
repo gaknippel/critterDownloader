@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import Hint from '@/components/Hint';
 import { useNavigate } from 'react-router-dom';
 import SplitText from '../../components/SplitText';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,7 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { Store } from '@tauri-apps/plugin-store';
 import { open } from '@tauri-apps/plugin-dialog';
 import { downloadDir } from '@tauri-apps/api/path';
-import { History, ChevronDown, FolderOpen, X, Link2 } from 'lucide-react';
+import { History, ChevronDown, FolderOpen, X, Link2, AudioWaveform, Loader2 } from 'lucide-react';
 import { friendlyError, toastYtdlpError } from '@/lib/ytdlp-errors';
 import { toast } from 'sonner';
 import {
@@ -194,7 +195,28 @@ const sanitizeAndValidateUrl = (rawUrl: string): { isValid: boolean; sanitizedUr
 
 const panel = 'rounded-xl border bg-background/60 backdrop-blur-sm';
 
+// status text while yt-dlp looks up a link; moves along so a slow site doesn't look frozen
+function GrabbingInfo({ site }: { site: string }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setElapsed((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const message =
+    elapsed < 2 ? `grabbing info from ${site}…`
+    : elapsed < 4 ? 'finding the best qualities…'
+    : elapsed < 8 ? 'almost there…'
+    : 'still working, some sites are slow…';
+  return (
+    <div className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
+      <Loader2 className="size-4 shrink-0 animate-spin" />
+      <span key={message} className="animate-in fade-in slide-in-from-bottom-1 duration-300">{message}</span>
+    </div>
+  );
+}
+
 function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void; onRemove: () => void }) {
+  const navigate = useNavigate();
   const active = job.status === 'queued' || job.status === 'downloading';
   return (
     <li className="flex items-center gap-3 rounded-lg p-2">
@@ -204,7 +226,9 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
         <div className="h-10 w-16 shrink-0 rounded-md border bg-muted" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="truncate text-sm" title={job.title}>{job.title}</p>
+        <Hint label={job.title}>
+          <p className="truncate text-sm">{job.title}</p>
+        </Hint>
         {job.status === 'downloading' ? (
           <div className="flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -218,7 +242,8 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
             </span>
           </div>
         ) : (
-          <p className={cn('truncate text-[11px]', job.status === 'error' ? 'text-destructive' : 'text-muted-foreground')} title={job.error}>
+          <Hint label={job.error}>
+          <p className={cn('truncate text-[11px]', job.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
             {job.status === 'queued' && `waiting · .${job.fileType}`}
             {job.status === 'cancelled' && 'cancelled'}
             {job.status === 'error' && friendlyError(job.error ?? '')}
@@ -236,17 +261,31 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
               </>
             )}
           </p>
+          </Hint>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={active ? onCancel : onRemove}
-        title={active ? 'cancel' : 'remove'}
-        className="size-7 shrink-0 text-muted-foreground"
-      >
-        <X className="size-4" />
-      </Button>
+      {job.status === 'done' && job.mode === 'audio' && job.filePath && (
+        <Hint label="trim, fix the volume, or split it into separate sounds">
+          <Button
+            size="sm"
+            onClick={() => navigate(`/editor?file=${encodeURIComponent(job.filePath!)}`)}
+            className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+          >
+            <AudioWaveform className="size-3.5" /> edit audio
+          </Button>
+        </Hint>
+      )}
+      <Hint label={active ? 'cancel' : 'remove'}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={active ? onCancel : onRemove}
+          aria-label={active ? 'cancel' : 'remove'}
+          className="size-7 shrink-0 text-muted-foreground"
+        >
+          <X className="size-4" />
+        </Button>
+      </Hint>
     </li>
   );
 }
@@ -538,10 +577,7 @@ export default function Download() {
       {loadingInfo && (
         <section className={cn(panel, 'flex gap-4 p-4')}>
           <Skeleton className="h-16 w-28 shrink-0 rounded-lg" />
-          <div className="flex flex-1 flex-col justify-center gap-2">
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
+          <GrabbingInfo site={linkIcon?.title.toLowerCase() ?? parseLink(link)?.hostname.replace(/^www\./, '') ?? 'the link'} />
         </section>
       )}
 
@@ -595,9 +631,9 @@ export default function Download() {
       {downloadPath !== null && (
         <section className={cn(panel, 'flex items-center gap-2 p-2 pl-4')}>
           <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-          <span className="flex-1 truncate text-xs text-muted-foreground" title={downloadPath}>
-            {downloadPath}
-          </span>
+          <Hint label={downloadPath}>
+            <span className="flex-1 truncate text-xs text-muted-foreground">{downloadPath}</span>
+          </Hint>
           {pathHistory.length > 1 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -614,7 +650,9 @@ export default function Download() {
                     onClick={() => saveDownloadPath(path, 'download folder updated!')}
                     className="justify-between gap-2 text-xs"
                   >
-                    <span className="truncate" title={path}>{path}</span>
+                    <Hint label={path}>
+                      <span className="truncate">{path}</span>
+                    </Hint>
                     {path === downloadPath && <span className="shrink-0 text-[10px] text-emerald-600">active</span>}
                   </DropdownMenuItem>
                 ))}
