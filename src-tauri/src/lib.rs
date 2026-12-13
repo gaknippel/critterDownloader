@@ -329,6 +329,9 @@ async fn download_video(
            .arg("--newline")
            .arg("--progress")
            .arg("--print").arg("after_move:filepath")
+           // without this, windows prints the path in the old console code page: accents/emoji/"：" come out
+           // garbled and the saved path points at a file that doesn't exist
+           .arg("--encoding").arg("utf-8")
            // any site is allowed, so never expand a pasted playlist/profile
            .arg("--playlist-items").arg("1");
         if let Some(ref deno) = deno_path {
