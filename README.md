@@ -4,7 +4,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 
 <div align="center">
 
-![critterDownloader home page](docs/media/cd1.webp)
+<img src="docs/media/cd1.webp" alt="critterDownloader home page" width="49%"> <img src="docs/media/cd6.webp" alt="the audio editor" width="49%">
 
 </div>
 
