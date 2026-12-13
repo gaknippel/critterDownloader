@@ -4,7 +4,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 
 <div align="center">
 
-<img src="docs/media/cd1.webp" alt="critterDownloader home page" width="49%"> <img src="docs/media/cd6.webp" alt="the audio editor" width="49%">
+![critterDownloader home page](docs/media/cd1.webp)
 
 </div>
 
@@ -17,6 +17,10 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 - themes and animated backgrounds you can mix and match
 - updates itself (and yt-dlp) automatically
 - no subscriptions, no dumb ads, fully open source
+
+### edit your audio
+
+![the audio editor](docs/media/cd6.webp)
 
 ### pick your quality and file type
 
