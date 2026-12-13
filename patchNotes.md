@@ -1,13 +1,25 @@
 <!-- old-version-warning: only older copies of the app show this block; new versions strip it out -->
 # ⚠️ BIG UPDATE: YOUR VERSION IS OUTDATED ⚠️
 
-**critterDownloader v1.3.0 is out, and this copy can't update itself.** download and run the new installer once, and from then on the app updates itself with one click.
+**a new version of critterDownloader is out, and this copy can't update itself.** download and run the new installer once, and from then on the app updates itself with one click.
 
 ## 👉 [download the new version here](https://github.com/gaknippel/critterDownloader/releases/latest) 👈
 
 old versions may stop downloading as youtube changes things, so please update!
 
 <!-- /old-version-warning -->
+
+## v1.4.0 - december 2026
+- **`AUDIO EDITOR!!!`** hit "edit audio" on any audio download (or drag in any audio file): see the waveform, trim the delay at the start, fix the volume (or hit normalize), split a pack of sound effects into separate files, and export. comes with premiere-style level meters and an oscilloscope
+- master volume and zoom buttons in the top left (zoom also works with ctrl +/-)
+- the background reacts to the music while you play audio in the editor (ferrofluid ripples on the beat!)
+- smarter sound splitting that works even when sounds overlap with no silence between them
+- you can drag the cat and steam happy around now. they're very happy about it
+- hover tips everywhere, a nicer "grabbing info..." while links load, and the version is always shown top right
+- a proper crash screen with reload / copy error / report buttons, and a slimmer sidebar
+
+---
+
 
 ## v1.3.0 - december 2026
 - **`HUGE UPDATE!!!`** brand new look: redesigned home, download, about and settings pages, new fonts, animated background, and new themes (rose + berry!)

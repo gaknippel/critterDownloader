@@ -13,6 +13,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 - paste a link from pretty much anywhere: youtube, soundcloud, tiktok, instagram, x/twitter, reddit, twitch, bandcamp, and more
 - pick the quality and the file type: mp4 / mkv / webm for video, mp3 / m4a / opus / flac / wav for audio, or video only
 - download queue with multiple downloads at once, plus a download history
+- built-in audio editor: trim, fix the volume, and split sound effect packs into separate files
 - themes and animated backgrounds you can mix and match
 - updates itself (and yt-dlp) automatically
 - no subscriptions, no dumb ads, fully open source
@@ -60,6 +61,18 @@ needs the signing key and its password file at `%USERPROFILE%\.tauri\critterdown
 
 ---
 # patch notes!
+## v1.4.0 - december 2026
+- **`AUDIO EDITOR!!!`** hit "edit audio" on any audio download (or drag in any audio file): see the waveform, trim the delay at the start, fix the volume (or hit normalize), split a pack of sound effects into separate files, and export. comes with premiere-style level meters and an oscilloscope
+- master volume and zoom buttons in the top left (zoom also works with ctrl +/-)
+- the background reacts to the music while you play audio in the editor (ferrofluid ripples on the beat!)
+- smarter sound splitting that works even when sounds overlap with no silence between them
+- you can drag the cat and steam happy around now. they're very happy about it
+- hover tips everywhere, a nicer "grabbing info..." while links load, and the version is always shown top right
+- a proper crash screen with reload / copy error / report buttons, and a slimmer sidebar
+
+---
+
+
 ## v1.3.0 - december 2026
 - **`HUGE UPDATE!!!`** brand new look: redesigned home, download, about and settings pages, new fonts, animated background, and new themes (rose + berry!)
 - **download queue** with multiple downloads at once (pick how many in settings), each with its own progress bar and a cancel button

@@ -1,11 +1,11 @@
 {
-    "version":  "1.3.0",
-    "notes":  "huge update: new look, download queue, history, any-site links, self-updating app",
-    "pub_date":  "2026-12-12T07:30:55Z",
+    "version":  "1.4.0",
+    "notes":  "audio editor! trim, fix the volume, and split sound effect packs. plus master volume, zoom, music-reactive backgrounds, and lots of polish",
+    "pub_date":  "2026-12-13T07:44:26Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0pKK09FTWc3Ky9ic0I0eUJra3JPeHF1MmVySGNLRjJlZHNyU1pXTUlDakM2SllNTjVoalo2ZlZuNHM0OEp1ejR3SCtZdy8wNHk5QkV5M040OTloU2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDYwNjQ2CWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS4zLjBfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuMy4wClY3VDJ0b0xTcXBva3NPdFJIVDBuUXJNc280ckJxdE9IaDY4Nko1YzAzSW4zSUplTWc1a3Z3OCt1S05LOVIyL0lCZUpDV0ZIdUNYV1NnSkZoZkFBV0RBPT0K",
-                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.3.0/critterDownloader_1.3.0_x64_en-US.msi"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0RvVDdVYStoWUhDRTdvYXhTZnhBNzk1UzY1Qjd1SDUreHZrdjZNUFkwTW9iQkF4RlRWVmZzenVHazZUL3NyY1owV3dDY3Rpam15R2NSUzJGVFdIS2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ3ODU3CWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS40LjBfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuNC4wCmUxTjZCaGlQRUk2OWRNU09ETEl3NVZHTFBoWU9lODgxN0ZBM01YU1d5Vk1hajUrRThJQU5ZQUdBeVRsVitjd3dudE9MbFhaMXZFeFF6NXpuMjJGWEJBPT0K",
+                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.4.0/critterDownloader_1.4.0_x64_en-US.msi"
                                          }
                   }
 }
