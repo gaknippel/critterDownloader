@@ -1,11 +1,11 @@
 {
-    "version":  "1.4.0",
-    "notes":  "audio editor! trim, fix the volume, and split sound effect packs. plus master volume, zoom, music-reactive backgrounds, and lots of polish",
-    "pub_date":  "2026-12-13T07:44:26Z",
+    "version":  "1.4.1",
+    "notes":  "fixed \u0027edit audio\u0027 not finding files with special characters in the title",
+    "pub_date":  "2026-12-13T07:55:02Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0RvVDdVYStoWUhDRTdvYXhTZnhBNzk1UzY1Qjd1SDUreHZrdjZNUFkwTW9iQkF4RlRWVmZzenVHazZUL3NyY1owV3dDY3Rpam15R2NSUzJGVFdIS2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ3ODU3CWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS40LjBfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuNC4wCmUxTjZCaGlQRUk2OWRNU09ETEl3NVZHTFBoWU9lODgxN0ZBM01YU1d5Vk1hajUrRThJQU5ZQUdBeVRsVitjd3dudE9MbFhaMXZFeFF6NXpuMjJGWEJBPT0K",
-                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.4.0/critterDownloader_1.4.0_x64_en-US.msi"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0o4Ny9jTzJMcm9DbmZoLzFRMkhVY1RwZlE4bVlsbmpjYk1NeU52dTloMmc1UGpyTXVOUW5ubXRZejREZTdJK1MzNUpscEpFbTJXQkEzTHZYRVJoRncwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ4NDkyCWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS40LjFfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuNC4xCmloYnNSR0ZMMjl6eFJoeE04U1RUMDZRR3hzRUgwZDNLS3Z1UmNiaVZFQWE3UWhIMElKZVJ3UnJ3dndydDBGQVErd0NCNFBwSjg4YjFtTzBBcFdJUkRBPT0K",
+                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.4.1/critterDownloader_1.4.1_x64_en-US.msi"
                                          }
                   }
 }
