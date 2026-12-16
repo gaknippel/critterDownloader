@@ -9,6 +9,14 @@ old versions may stop downloading as youtube changes things, so please update!
 
 <!-- /old-version-warning -->
 
+## v1.5.0 - december 2026
+- **`VIDEO EDITOR!!!`** hit "edit video" on any video download (or drag in any video file): drag across the timeline to pick the part you want, then drag its ends to trim it, premiere style. I / O set the start and end, space plays your selection, arrows and , . step through it. scrubbing shows a quick preview so it doesn't lag
+- export just your selection or the whole video, as **mp4** or **webm**. webm is great for websites: way smaller files that still look good
+- copy a download's link straight from the history page
+- the sidebar now has both an audio editor and a video editor, and the drag-and-drop boxes got a cleaner look
+
+---
+
 ## v1.4.1 - december 2026
 - fixed "edit audio" and "show in folder" not finding downloads with special characters in the title (accents, emoji, japanese text, or a ":")
 

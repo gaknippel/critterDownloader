@@ -14,6 +14,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 - pick the quality and the file type: mp4 / mkv / webm for video, mp3 / m4a / opus / flac / wav for audio, or video only
 - download queue with multiple downloads at once, plus a download history
 - built-in audio editor: trim, fix the volume, and split sound effect packs into separate files
+- built-in video editor: cut out just the part you want, and export it as mp4 or a small webm for websites
 - themes and animated backgrounds you can mix and match
 - updates itself (and yt-dlp) automatically
 - no subscriptions, no dumb ads, fully open source
@@ -66,6 +67,14 @@ needs the signing key and its password file at `%USERPROFILE%\.tauri\critterdown
 ---
 
 # patch notes!
+## v1.5.0 - december 2026
+- **`VIDEO EDITOR!!!`** hit "edit video" on any video download (or drag in any video file): drag across the timeline to pick the part you want, then drag its ends to trim it, premiere style. I / O set the start and end, space plays your selection, arrows and , . step through it. scrubbing shows a quick preview so it doesn't lag
+- export just your selection or the whole video, as **mp4** or **webm**. webm is great for websites: way smaller files that still look good
+- copy a download's link straight from the history page
+- the sidebar now has both an audio editor and a video editor, and the drag-and-drop boxes got a cleaner look
+
+---
+
 ## v1.4.1 - december 2026
 - fixed "edit audio" and "show in folder" not finding downloads with special characters in the title (accents, emoji, japanese text, or a ":")
 

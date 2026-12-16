@@ -1,11 +1,11 @@
 {
-    "version":  "1.4.1",
-    "notes":  "fixed \u0027edit audio\u0027 not finding files with special characters in the title",
-    "pub_date":  "2026-12-13T07:55:02Z",
+    "version":  "1.5.0",
+    "notes":  "video editor! cut out just the part you want and export it as mp4 or a small webm for websites. plus copy link in history",
+    "pub_date":  "2026-12-16T09:08:26Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0o4Ny9jTzJMcm9DbmZoLzFRMkhVY1RwZlE4bVlsbmpjYk1NeU52dTloMmc1UGpyTXVOUW5ubXRZejREZTdJK1MzNUpscEpFbTJXQkEzTHZYRVJoRncwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ4NDkyCWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS40LjFfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuNC4xCmloYnNSR0ZMMjl6eFJoeE04U1RUMDZRR3hzRUgwZDNLS3Z1UmNiaVZFQWE3UWhIMElKZVJ3UnJ3dndydDBGQVErd0NCNFBwSjg4YjFtTzBBcFdJUkRBPT0K",
-                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.4.1/critterDownloader_1.4.1_x64_en-US.msi"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWJZRnNWdk5DZ0FGWlNwTUNlb1VKSFZqUnlrd1NNU3Vud2xIVDNRd0J2cEdqL3Y2Vmo1czBIWHg4Uk14Smszbi8yNFBBcmgrZHNuQklpaXdieGoyMXNERUkrU1p4RFFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDEyMDk3CWZpbGU6Y3JpdHRlckRvd25sb2FkZXJfMS41LjBfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuNS4wCmIzaHlMbFdxcEtIbVc0MVNlSDQ3UDV3M2Y3WHB6eDhhU0ZvWEpwUHg2SGh5TWY5djhXbElFeHdBSEpGelZVZjYwYjVTVUhoTUFSUEFwdy8rTWZUa0RRPT0K",
+                                             "url":  "https://github.com/gaknippel/critterDownloader/releases/download/v1.5.0/critterDownloader_1.5.0_x64_en-US.msi"
                                          }
                   }
 }
