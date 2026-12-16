@@ -1,7 +1,7 @@
 import { open } from '@tauri-apps/plugin-shell'
 import Hint from '@/components/Hint'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
-import { AudioWaveform, ExternalLink, FolderOpen, X } from 'lucide-react'
+import { AudioWaveform, SquarePlay, Copy, ExternalLink, FolderOpen, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,12 @@ export default function History() {
 
   const showInFolder = (path: string) =>
     revealItemInDir(path).catch(() => toast.error("couldn't find that file. it may have been moved or deleted."))
+
+  const copyLink = (url: string) =>
+    navigator.clipboard.writeText(url).then(
+      () => toast.success('link copied!'),
+      () => toast.error("couldn't copy the link")
+    )
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-8 pb-10 pt-6">
@@ -62,19 +68,24 @@ export default function History() {
                     </Button>
                   </Hint>
                 )}
-                {item.filePath && item.mode === 'audio' && (
-                  <Hint label="edit audio">
+                {item.filePath && (
+                  <Hint label={item.mode === 'audio' ? 'edit audio' : 'edit video'}>
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="edit audio"
-                      onClick={() => navigate(`/editor?file=${encodeURIComponent(item.filePath)}`)}
+                      aria-label={item.mode === 'audio' ? 'edit audio' : 'edit video'}
+                      onClick={() => navigate(`${item.mode === 'audio' ? '/editor' : '/video-editor'}?file=${encodeURIComponent(item.filePath)}`)}
                       className="size-8"
                     >
-                      <AudioWaveform className="size-4" />
+                      {item.mode === 'audio' ? <AudioWaveform className="size-4" /> : <SquarePlay className="size-4" />}
                     </Button>
                   </Hint>
                 )}
+                <Hint label="copy link">
+                  <Button variant="ghost" size="icon" aria-label="copy link" onClick={() => copyLink(item.url)} className="size-8">
+                    <Copy className="size-4" />
+                  </Button>
+                </Hint>
                 <Hint label="open link">
                   <Button variant="ghost" size="icon" aria-label="open link" onClick={() => open(item.url)} className="size-8">
                     <ExternalLink className="size-4" />

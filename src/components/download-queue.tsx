@@ -220,11 +220,12 @@ export function DownloadQueueProvider({ children }: { children: React.ReactNode 
       })
       update(job.id, { status: "done", progress: 100, filePath })
       toast.success(`downloaded "${job.title}"`, {
-        // audio can go straight into the editor (trim the delay, fix the volume, split sounds)
-        action:
-          job.mode === "audio" && filePath
+        // straight into the matching editor (audio: trim, fix the volume, split sounds; video: cut out a part)
+        action: filePath
+          ? job.mode === "audio"
             ? { label: "edit audio", onClick: () => navigate(`/editor?file=${encodeURIComponent(filePath)}`) }
-            : undefined,
+            : { label: "edit video", onClick: () => navigate(`/video-editor?file=${encodeURIComponent(filePath)}`) }
+          : undefined,
       })
 
       const entry: HistoryEntry = {

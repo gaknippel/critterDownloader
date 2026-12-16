@@ -1,4 +1,4 @@
-import { Download, Info, Home, Settings, Github, History, AudioWaveform } from "lucide-react"
+import { Download, Info, Home, Settings, Github, History, AudioWaveform, SquarePlay } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
 
 import {
@@ -16,7 +16,8 @@ const items = [
   { title: "home", url: "/", icon: Home },
   { title: "download", url: "/download", icon: Download },
   { title: "history", url: "/history", icon: History },
-  { title: "editor", url: "/editor", icon: AudioWaveform },
+  { title: "audio editor", url: "/editor", icon: AudioWaveform },
+  { title: "video editor", url: "/video-editor", icon: SquarePlay },
   { title: "about", url: "/about", icon: Info },
   { title: "settings", url: "/settings", icon: Settings },
 ]

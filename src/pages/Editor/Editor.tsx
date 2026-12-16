@@ -8,7 +8,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
-import { AudioWaveform, FolderOpen, Pause, Play, Scissors, SplitSquareHorizontal, ArrowUpToLine, Save } from 'lucide-react'
+import { FolderOpen, Pause, Play, Scissors, SplitSquareHorizontal, ArrowUpToLine, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { type Region, dbToGain, waveformPeaks, measureLevels, detectSounds, formatTime } from '@/lib/audio'
@@ -507,11 +507,8 @@ export default function Editor() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-8 pb-10 pt-6">
       {dropping && (
-        <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-background/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="flex flex-col items-center gap-2">
-            <FolderOpen className="size-10 text-primary" />
-            <span className="text-lg">drop an audio file to open it</span>
-          </div>
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-primary bg-background/90">
+          <span className="text-sm">drop to open</span>
         </div>
       )}
       <div className="flex items-center justify-between gap-4">
@@ -526,17 +523,12 @@ export default function Editor() {
           type="button"
           onClick={openFile}
           className={cn(
-            'flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-6 py-16 text-center backdrop-blur-sm transition-colors',
-            dropping ? 'border-primary bg-primary/10' : 'border-border bg-background/50 hover:border-primary/60 hover:bg-background/70'
+            'flex flex-col items-center gap-1 border bg-background/80 px-6 py-12 transition-colors',
+            dropping ? 'border-primary' : 'border-border hover:border-foreground/50'
           )}
         >
-          <AudioWaveform className={cn('size-12 transition-colors', dropping ? 'text-primary' : 'text-muted-foreground')} />
-          <span className="text-lg">drag an audio file here</span>
-          <span className="text-xs text-muted-foreground">mp3, m4a, opus, flac, wav, and more</span>
-          <span className="mt-1 rounded-md border bg-background/70 px-3 py-1.5 text-xs">or browse</span>
-          <span className="text-xs text-muted-foreground">
-            tip: you can also hit "edit audio" on any audio download in your queue or history
-          </span>
+          <span className="text-sm">drop an audio file here, or click to browse</span>
+          <span className="text-xs text-muted-foreground">mp3 · m4a · aac · opus · ogg · flac · wav</span>
         </button>
       )}
       {loading && <p className="text-sm text-muted-foreground">loading {fileName}…</p>}

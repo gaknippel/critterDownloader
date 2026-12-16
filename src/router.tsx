@@ -6,6 +6,7 @@ import Download from './pages/Download/Download'
 import Settings from './pages/Settings/Settings'
 import History from './pages/History/History'
 import Editor from './pages/Editor/Editor'
+import VideoEditor from './pages/VideoEditor/VideoEditor'
 import ErrorScreen from './components/ErrorScreen'
 
 
@@ -39,6 +40,10 @@ const router = createBrowserRouter([
       {
         path: 'editor',
         element: <Editor />,
+      },
+      {
+        path: 'video-editor',
+        element: <VideoEditor />,
       },
       {
         path: 'settings',

@@ -11,7 +11,7 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { Store } from '@tauri-apps/plugin-store';
 import { open } from '@tauri-apps/plugin-dialog';
 import { downloadDir } from '@tauri-apps/api/path';
-import { History, ChevronDown, FolderOpen, X, Link2, AudioWaveform, Loader2 } from 'lucide-react';
+import { History, ChevronDown, FolderOpen, X, Link2, AudioWaveform, SquarePlay, Loader2 } from 'lucide-react';
 import { friendlyError, toastYtdlpError } from '@/lib/ytdlp-errors';
 import { toast } from 'sonner';
 import {
@@ -264,7 +264,7 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
           </Hint>
         )}
       </div>
-      {job.status === 'done' && job.mode === 'audio' && job.filePath && (
+      {job.status === 'done' && job.filePath && (job.mode === 'audio' ? (
         <Hint label="trim, fix the volume, or split it into separate sounds">
           <Button
             size="sm"
@@ -274,7 +274,17 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
             <AudioWaveform className="size-3.5" /> edit audio
           </Button>
         </Hint>
-      )}
+      ) : (
+        <Hint label="cut out just the part you want">
+          <Button
+            size="sm"
+            onClick={() => navigate(`/video-editor?file=${encodeURIComponent(job.filePath!)}`)}
+            className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+          >
+            <SquarePlay className="size-3.5" /> edit video
+          </Button>
+        </Hint>
+      ))}
       <Hint label={active ? 'cancel' : 'remove'}>
         <Button
           variant="ghost"

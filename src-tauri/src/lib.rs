@@ -763,6 +763,20 @@ fn audio_ext(path: &std::path::Path) -> Result<String, String> {
     if EDITABLE_AUDIO.contains(&ext.as_str()) { Ok(ext) } else { Err(format!("Not an audio file the editor supports: .{}", ext)) }
 }
 
+// "name (edit).mp3", then "name (edit) (2).mp3", ... next to the input, never overwriting anything (suffix may be empty)
+fn unique_output(input: &std::path::Path, suffix: &str, ext: &str) -> Result<std::path::PathBuf, String> {
+    let dir = input.parent().ok_or("Invalid file path.")?;
+    let stem = input.file_stem().and_then(|s| s.to_str()).ok_or("Invalid file name.")?;
+    let base = if suffix.is_empty() { stem.to_string() } else { format!("{} {}", stem, suffix) };
+    let mut output = dir.join(format!("{}.{}", base, ext));
+    let mut n = 2;
+    while output.exists() {
+        output = dir.join(format!("{} ({}).{}", base, n, ext));
+        n += 1;
+    }
+    Ok(output)
+}
+
 #[command]
 async fn read_audio_file(path: String) -> Result<tauri::ipc::Response, String> {
     let path = std::path::PathBuf::from(path);
@@ -793,18 +807,7 @@ async fn export_audio(
         return Err("Invalid file name.".to_string());
     }
     let ffmpeg = find_ffmpeg(&app_handle).ok_or("FFmpeg not found.")?;
-    let dir = input.parent().ok_or("Invalid file path.")?.to_path_buf();
-    let stem = input.file_stem().and_then(|s| s.to_str()).ok_or("Invalid file name.")?.to_string();
-
-    // "name (edit).mp3", then "name (edit) (2).mp3", ... never overwrite anything
-    let mut output = dir.join(format!("{} {}.{}", stem, suffix, ext));
-    let mut n = 2;
-    while output.exists() {
-        output = dir.join(format!("{} {} ({}).{}", stem, suffix, n, ext));
-        n += 1;
-    }
-
-    let out = output.clone();
+    let out = unique_output(&input, &suffix, &ext)?;
     tokio::task::spawn_blocking(move || {
         let mut cmd = quiet_command(std::path::Path::new(&ffmpeg));
         cmd.arg("-n")
@@ -825,6 +828,133 @@ async fn export_audio(
         if result.status.success() {
             Ok(out.to_string_lossy().to_string())
         } else {
+            let err = String::from_utf8_lossy(&result.stderr);
+            Err(err.lines().last().unwrap_or("ffmpeg failed").to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Task failed: {}", e))?
+}
+
+// ---- video editor: the webview streams the file itself (asset protocol), ffmpeg cuts out the chosen part ----
+
+const EDITABLE_VIDEO: [&str; 4] = ["mp4", "mkv", "webm", "mov"];
+
+fn video_path(path: &str) -> Result<std::path::PathBuf, String> {
+    let path = std::path::PathBuf::from(path);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if EDITABLE_VIDEO.contains(&ext.as_str()) { Ok(path) } else { Err(format!("Not a video file the editor supports: .{}", ext)) }
+}
+
+// lets the webview read just this one file, rather than giving the asset protocol the whole disk
+#[command]
+fn open_video(app_handle: tauri::AppHandle, path: String) -> Result<(), String> {
+    let path = video_path(&path)?;
+    if !path.is_file() {
+        return Err("Can't find that file. It may have been moved or deleted.".to_string());
+    }
+    app_handle.asset_protocol_scope().allow_file(&path).map_err(|e| e.to_string())
+}
+
+// small snapshots of the video's keyframes, shown while scrubbing: an exact seek has to decode from the last keyframe,
+// too slow to keep up with a drag. Only keyframes are decoded, so this takes seconds even for long videos.
+// Returns (time, image path) pairs, sorted by time.
+#[command]
+async fn video_previews(app_handle: tauri::AppHandle, path: String) -> Result<Vec<(f64, String)>, String> {
+    let input = video_path(&path)?;
+    let ffmpeg = find_ffmpeg(&app_handle).ok_or("FFmpeg not found.")?;
+    // one folder per call; the previous video's snapshots go (best effort: files ffmpeg still has open stay until next time)
+    let root = std::env::temp_dir().join("critterDownloader-previews");
+    if let Ok(old) = std::fs::read_dir(&root) {
+        for entry in old.flatten() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let dir = root.join(stamp.to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Can't make a temp folder: {}", e))?;
+    app_handle.asset_protocol_scope().allow_directory(&dir, false).map_err(|e| e.to_string())?;
+
+    tokio::task::spawn_blocking(move || {
+        let result = quiet_command(std::path::Path::new(&ffmpeg))
+            .args(["-hide_banner", "-nostats", "-skip_frame", "nokey", "-discard", "nokey"])
+            .arg("-i").arg(&input)
+            // keyframes at least 2s apart, 320px wide; showinfo logs each one's time, in output order
+            .args(["-an", "-sn", "-vf", r"select=key*(isnan(prev_selected_t)+gte(t-prev_selected_t\,2)),scale=320:-2,showinfo"])
+            .args(["-fps_mode", "vfr", "-q:v", "6"])
+            .arg(dir.join("%d.jpg"))
+            .output()
+            .map_err(|e| format!("Failed to run ffmpeg: {}", e))?;
+        if !result.status.success() {
+            return Err("Couldn't make scrubbing previews.".to_string());
+        }
+        let log = String::from_utf8_lossy(&result.stderr);
+        Ok(log
+            .lines()
+            .filter_map(|l| l.split("pts_time:").nth(1)?.split_whitespace().next()?.parse::<f64>().ok())
+            .enumerate()
+            .map(|(i, t)| (t, dir.join(format!("{}.jpg", i + 1)).to_string_lossy().to_string()))
+            .filter(|(_, p)| std::path::Path::new(p).is_file())
+            .collect())
+    })
+    .await
+    .map_err(|e| format!("Task failed: {}", e))?
+}
+
+#[command]
+async fn export_video(
+    app_handle: tauri::AppHandle,
+    input: String,
+    start: f64,
+    end: f64,
+    format: String,
+    suffix: String,
+) -> Result<String, String> {
+    let input = video_path(&input)?;
+    if !(start.is_finite() && end.is_finite()) || start < 0.0 || end <= start {
+        return Err("Invalid selection.".to_string());
+    }
+    if suffix.contains(['/', '\\', ':']) || suffix.contains("..") {
+        return Err("Invalid file name.".to_string());
+    }
+    let codecs: &[&str] = match format.as_str() {
+        "mp4" => &["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+        // for websites: AV1 + Opus came out at 40-65% of a good mp4's size with no visible loss in testing, and
+        // encodes faster than VP9. Plays in Chrome, Edge and Firefox; Safari only on newer Apple hardware.
+        "webm" => &["-c:v", "libsvtav1", "-preset", "6", "-crf", "38", "-c:a", "libopus", "-b:a", "128k"],
+        _ => return Err("Unknown format.".to_string()),
+    };
+    let ffmpeg = find_ffmpeg(&app_handle).ok_or("FFmpeg not found.")?;
+    let out = unique_output(&input, &suffix, &format)?;
+
+    tokio::task::spawn_blocking(move || {
+        use std::io::BufRead;
+        // re-encoded rather than stream-copied, so the cut lands on the exact frame instead of the nearest keyframe
+        let mut child = quiet_command(std::path::Path::new(&ffmpeg))
+            .env("SVT_LOG", "1") // the AV1 encoder prints a banner to stderr otherwise, burying ffmpeg's error
+            .args(["-n", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1"])
+            .arg("-ss").arg(format!("{:.3}", start))
+            .arg("-to").arg(format!("{:.3}", end))
+            .arg("-i").arg(&input)
+            .args(["-map", "0:v:0", "-map", "0:a:0?"]) // first video + audio if any (video-only downloads have none)
+            .args(codecs)
+            .args(["-pix_fmt", "yuv420p"]) // 8-bit, which every player handles
+            .arg(&out)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Failed to run ffmpeg: {}", e))?;
+        let length = end - start;
+        for line in std::io::BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
+            if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
+                let _ = app_handle.emit("video-export-progress", (us / 1e6 / length).clamp(0.0, 1.0));
+            }
+        }
+        let result = child.wait_with_output().map_err(|e| format!("Failed to run ffmpeg: {}", e))?;
+        if result.status.success() {
+            Ok(out.to_string_lossy().to_string())
+        } else {
+            let _ = std::fs::remove_file(&out); // don't leave a half-written clip behind
             let err = String::from_utf8_lossy(&result.stderr);
             Err(err.lines().last().unwrap_or("ffmpeg failed").to_string())
         }
@@ -858,7 +988,7 @@ pub fn run() {
         .manage(audio_state)
         .manage(Downloads::default())
         .manage(update::Pending::default())
-        .invoke_handler(tauri::generate_handler![check_update, install_update, read_audio_file, export_audio, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
+        .invoke_handler(tauri::generate_handler![check_update, install_update, read_audio_file, export_audio, open_video, video_previews, export_video, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 
