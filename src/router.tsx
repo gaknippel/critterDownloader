@@ -7,6 +7,7 @@ import Settings from './pages/Settings/Settings'
 import History from './pages/History/History'
 import Editor from './pages/Editor/Editor'
 import VideoEditor from './pages/VideoEditor/VideoEditor'
+import Photos from './pages/Photos/Photos'
 import ErrorScreen from './components/ErrorScreen'
 
 
@@ -44,6 +45,10 @@ const router = createBrowserRouter([
       {
         path: 'video-editor',
         element: <VideoEditor />,
+      },
+      {
+        path: 'photos',
+        element: <Photos />,
       },
       {
         path: 'settings',

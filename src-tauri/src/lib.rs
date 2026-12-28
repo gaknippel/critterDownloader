@@ -1,3 +1,4 @@
+mod photos;
 mod update;
 
 use tauri::command;
@@ -988,7 +989,7 @@ pub fn run() {
         .manage(audio_state)
         .manage(Downloads::default())
         .manage(update::Pending::default())
-        .invoke_handler(tauri::generate_handler![check_update, install_update, read_audio_file, export_audio, open_video, video_previews, export_video, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
+        .invoke_handler(tauri::generate_handler![check_update, install_update, read_audio_file, export_audio, open_video, video_previews, export_video, photos::convert_photos, photos::photo_preview, photos::photo_info, download_video, cancel_download, update_ytdlp, ytdlp_version, deno_version, ensure_deno, get_video_info, play_sound, stop_sound])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 

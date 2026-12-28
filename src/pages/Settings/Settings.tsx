@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { getMasterVolume, setMasterVolume, useMasterVolume } from '@/lib/volume';
 import Hint from '@/components/Hint';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -7,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Store } from '@tauri-apps/plugin-store';
 import { invoke } from '@tauri-apps/api/core';
 import { useTheme } from '@/components/theme-provider';
-import './Settings.css';
 
 import SplitText from '../../components/SplitText'
 
@@ -25,8 +26,12 @@ import {
 import cookiesExportImg from '../../assets/cookiesExport.png';
 import { useDownloadQueue } from '@/components/download-queue';
 
+const TABS = ['appearance', 'downloads', 'audio', 'updates'];
 
 export default function Settings() {
+  // the tab is in the address so other pages can link to it: /settings?tab=downloads
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((t) => t === params.get('tab')) ?? 'appearance';
 
   const { theme, setTheme, background, setBackground } = useTheme();
   const masterVolume = useMasterVolume();
@@ -262,10 +267,11 @@ const handleBrowse = async () => {
 };
 
  return (
-    <div className="settings-page-wrapper p-4 md:p-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-8 pb-16 pt-6 [&_button]:rounded-none [&_input]:rounded-none">
       <SplitText
         text="settings"
-        className="settings-welcome-message"
+        tag="h1"
+        className="w-fit bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm"
         delay={15}
         duration={0.6}
         ease="power3.out"
@@ -274,17 +280,33 @@ const handleBrowse = async () => {
         to={{ opacity: 1, y: 0 }}
         threshold={0.1}
         rootMargin="-100px"
-        textAlign="center"
+        textAlign="left"
         onLetterAnimationComplete={handleAnimationComplete}
       />
+      <nav aria-label="settings sections" className="mb-2 flex w-fit border bg-background/80">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-current={t === tab ? 'page' : undefined}
+            onClick={() => setParams({ tab: t }, { replace: true })}
+            className={cn(
+              'px-4 py-2 text-sm transition-colors',
+              t === tab ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
       <div className="space-y-6">
-        <section>
+        {tab === 'appearance' && <section>
           <h2 className="text-xl font-semibold">appearance</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
             select the critter downloader's color theme
           </p>
 
-          <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
+          <div className="border bg-background/80 p-4 space-y-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">active theme</span>
               <span className="text-xs text-muted-foreground">swap dat shit</span>
@@ -310,14 +332,14 @@ const handleBrowse = async () => {
                   <button
                     key={t}
                     onClick={() => handleThemeChange(t as any)}
-                    className={`text-xs px-3 py-2 rounded-lg font-medium transition-all capitalize border flex items-center gap-2 ${
+                    className={`text-xs px-3 py-2 font-medium transition-all capitalize border flex items-center gap-2 ${
                       theme === t
-                        ? 'bg-foreground text-background border-foreground shadow-sm'
-                        : 'bg-muted/30 text-muted-foreground border-border/50 hover:bg-muted/60 hover:text-foreground'
+                        ? 'bg-foreground text-background border-foreground'
+                        : 'text-muted-foreground hover:border-foreground/50 hover:text-foreground'
                     }`}
                   >
                     <span 
-                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-border/20"
+                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-foreground/30"
                       style={{ background: dotBg }}
                     />
                     {t}
@@ -326,7 +348,7 @@ const handleBrowse = async () => {
               })}
             </div>
 
-            <div className="flex flex-col gap-0.5 border-t border-border/20 pt-3">
+            <div className="flex flex-col gap-0.5 border-t pt-3">
               <span className="text-sm font-medium">background</span>
               <span className="text-xs text-muted-foreground">
                 cool animated backgrounds. it follows your themes colors. "none" saves gpu usage
@@ -337,10 +359,10 @@ const handleBrowse = async () => {
                 <button
                   key={b.id}
                   onClick={() => setBackground(b.id)}
-                  className={`text-xs px-3 py-2 rounded-lg font-medium transition-all border ${
+                  className={`text-xs px-3 py-2 font-medium transition-all border ${
                     background === b.id
-                      ? 'bg-foreground text-background border-foreground shadow-sm'
-                      : 'bg-muted/30 text-muted-foreground border-border/50 hover:bg-muted/60 hover:text-foreground'
+                      ? 'bg-foreground text-background border-foreground'
+                      : 'text-muted-foreground hover:border-foreground/50 hover:text-foreground'
                   }`}
                 >
                   {b.label}
@@ -348,9 +370,9 @@ const handleBrowse = async () => {
               ))}
             </div>
           </div>
-        </section>
+        </section>}
 
-        <section>
+        {tab === 'downloads' && <section>
           <h2 className="text-xl font-semibold">downloads</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
             configure where files are stored and how bot checks are bypassed
@@ -359,7 +381,7 @@ const handleBrowse = async () => {
           <div className="space-y-4">
             
             {/* Default Download Path Section */}
-            <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
+            <div className="border bg-background/80 p-4 space-y-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">default download path</span>
                 <span className="text-xs text-muted-foreground">where your downloaded video and audio files are saved</span>
@@ -380,19 +402,19 @@ const handleBrowse = async () => {
             </div>
 
             {/* Simultaneous downloads */}
-            <div className="bg-muted/10 border border-border/40 rounded-xl p-4 flex items-center justify-between gap-4">
+            <div className="border bg-background/80 p-4 flex items-center justify-between gap-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">downloads at once</span>
                 <span className="text-xs text-muted-foreground">how many queued downloads run at the same time. too many can get you rate limited!</span>
               </div>
-              <div className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5">
+              <div className="flex shrink-0 border bg-background/80">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setMaxConcurrent(n)}
-                    className={`w-8 rounded-md py-1 text-xs transition-colors ${
-                      maxConcurrent === n ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                    className={`w-8 py-1.5 text-xs transition-colors ${
+                      maxConcurrent === n ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {n}
@@ -401,7 +423,7 @@ const handleBrowse = async () => {
               </div>
             </div>
 
-            <div className="space-y-3.5 pt-3 border-t border-border/20">
+            <div className="space-y-4 border bg-background/80 p-4">
               {/* Main Cookies Selector */}
               <div className="flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
@@ -454,7 +476,7 @@ const handleBrowse = async () => {
                               <img 
                                 src={cookiesExportImg} 
                                 alt="Export cookies illustration" 
-                                className="w-full h-auto object-contain rounded-lg border bg-muted/20 shadow-xs"
+                                className="w-full h-auto object-contain border bg-muted/20 shadow-xs"
                               />
                             </div>
                           </div>
@@ -477,12 +499,12 @@ const handleBrowse = async () => {
                   </p>
                 </div>
 
-                <div className="flex bg-muted/40 p-0.5 rounded-lg border border-border/30 shrink-0">
+                <div className="flex shrink-0 border bg-background/80">
                   <button
                     onClick={() => handleCookiesBrowserChange("none")}
-                    className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${
+                    className={`text-xs px-3 py-1.5 font-medium transition-all ${
                       cookiesBrowser === 'none'
-                        ? 'bg-background shadow-xs text-foreground border border-border/10'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -495,9 +517,9 @@ const handleBrowse = async () => {
                         : 'chrome';
                       handleCookiesBrowserChange(lastBrowser);
                     }}
-                    className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${
+                    className={`text-xs px-3 py-1.5 font-medium transition-all ${
                       ['chrome', 'firefox', 'edge', 'brave', 'opera'].includes(cookiesBrowser)
-                        ? 'bg-background shadow-xs text-foreground border border-border/10'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -505,9 +527,9 @@ const handleBrowse = async () => {
                   </button>
                   <button
                     onClick={() => handleCookiesBrowserChange("custom")}
-                    className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${
+                    className={`text-xs px-3 py-1.5 font-medium transition-all ${
                       cookiesBrowser === 'custom'
-                        ? 'bg-background shadow-xs text-foreground border border-border/10'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -518,7 +540,7 @@ const handleBrowse = async () => {
 
               {/* Sub-selector for specific browser */}
               {['chrome', 'firefox', 'edge', 'brave', 'opera'].includes(cookiesBrowser) && (
-                <div className="bg-muted/10 border border-border/40 rounded-xl p-3.5 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="border-t pt-4 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
                   <span className="text-xs text-muted-foreground font-semibold">select browser</span>
                   <div className="flex flex-wrap gap-1.5">
                     {['chrome', 'firefox', 'edge', 'brave', 'opera'].map((browserName) => {
@@ -533,10 +555,10 @@ const handleBrowse = async () => {
                         <button
                           key={browserName}
                           onClick={() => handleCookiesBrowserChange(browserName)}
-                          className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-all capitalize border flex items-center gap-1.5 ${
+                          className={`text-xs px-2.5 py-1.5 font-medium transition-all capitalize border flex items-center gap-1.5 ${
                             cookiesBrowser === browserName
-                              ? 'bg-foreground text-background border-foreground shadow-sm'
-                              : 'bg-muted/30 text-muted-foreground border-border/50 hover:bg-muted/60 hover:text-foreground'
+                              ? 'bg-foreground text-background border-foreground'
+                              : 'text-muted-foreground hover:border-foreground/50 hover:text-foreground'
                           }`}
                         >
                           <img 
@@ -554,7 +576,7 @@ const handleBrowse = async () => {
 
               {/* Custom Cookies File Path */}
               {cookiesBrowser === 'custom' && (
-                <div className="bg-muted/10 border border-border/40 rounded-xl p-3.5 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="border-t pt-4 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
                   <span className="text-xs text-muted-foreground font-semibold">custom cookies.txt file</span>
                   <div className="flex gap-2">
                     <div className="relative flex-1 flex items-center">
@@ -589,14 +611,14 @@ const handleBrowse = async () => {
               )}
             </div>
           </div>
-        </section>
+        </section>}
 
-        <section>
+        {tab === 'audio' && <section>
           <h2 className="text-xl font-semibold">master volume</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
             volume of every sound the app plays: the download chime, honks, and audio editor playback. doesn't change your files.
           </p>
-          <div className="bg-muted/10 border border-border/40 rounded-xl p-4 flex items-center gap-3">
+          <div className="border bg-background/80 p-4 flex items-center gap-3">
             {masterVolume === 0 ? <VolumeX className="h-4 w-4 text-muted-foreground" /> : <Volume2 className="h-4 w-4 text-muted-foreground" />}
             <input
               type="range"
@@ -610,9 +632,9 @@ const handleBrowse = async () => {
             />
             <span className="w-10 text-right text-sm tabular-nums">{Math.round(masterVolume * 100)}%</span>
           </div>
-        </section>
+        </section>}
 
-        <section>
+        {tab === 'audio' && <section>
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold">notification sound</h2>
             <Button 
@@ -628,17 +650,17 @@ const handleBrowse = async () => {
           </p>
 
           {soundEnabled && (
-            <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="border bg-background/80 p-4 space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
               
               {/* Sound Source Selector */}
               <div className="flex items-center justify-between gap-4">
                 <span className="text-sm font-medium">sound source</span>
-                <div className="flex bg-muted/40 p-0.5 rounded-lg border border-border/30 shrink-0">
+                <div className="flex shrink-0 border bg-background/80">
                   <button
                     onClick={() => handleSoundTypeChange('default')}
-                    className={`text-xs px-3.5 py-1.5 rounded-md font-medium transition-all ${
+                    className={`text-xs px-3.5 py-1.5 font-medium transition-all ${
                       soundType === 'default'
-                        ? 'bg-background shadow-xs text-foreground border border-border/10'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -646,9 +668,9 @@ const handleBrowse = async () => {
                   </button>
                   <button
                     onClick={() => handleSoundTypeChange('custom')}
-                    className={`text-xs px-3.5 py-1.5 rounded-md font-medium transition-all ${
+                    className={`text-xs px-3.5 py-1.5 font-medium transition-all ${
                       soundType === 'custom'
-                        ? 'bg-background shadow-xs text-foreground border border-border/10'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -710,7 +732,7 @@ const handleBrowse = async () => {
 
               {/* Custom File Selector */}
               {soundType === 'custom' && (
-                <div className="space-y-1.5 pt-2 border-t border-border/20 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="space-y-1.5 pt-4 border-t animate-in fade-in slide-in-from-top-1 duration-200">
                   <label htmlFor="sound-file-path" className="text-xs text-muted-foreground font-semibold">custom sound file</label>
                   <div className="flex gap-2">
                     <div className="relative flex-1 flex items-center">
@@ -743,15 +765,15 @@ const handleBrowse = async () => {
 
             </div>
           )}
-        </section>
+        </section>}
 
-        <section>
+        {tab === 'updates' && <section>
           <h2 className="text-xl font-semibold">updates</h2>
           <p className="text-xs text-muted-foreground mt-1 mb-3">
             keep the backend downloading tools up to date!
           </p>
 
-          <div className="bg-muted/10 border border-border/40 rounded-xl p-4 space-y-3">
+          <div className="border bg-background/80 p-4 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">yt-dlp downloading engine</span>
@@ -770,21 +792,21 @@ const handleBrowse = async () => {
                 {updating ? 'checking...' : 'check now'}
               </Button>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-border/20 pt-3">
+            <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">update channel</span>
                 <span className="text-xs text-muted-foreground">
                   nightly gets youtube fixes quickly within a day or two. stable doesnt get updated much, updating every few weeks.
                 </span>
               </div>
-              <div className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5">
+              <div className="flex shrink-0 border bg-background/80">
                 {(['nightly', 'stable'] as const).map((c) => (
                   <button
                     key={c}
                     type="button"
                     disabled={updating}
                     onClick={() => handleChannelChange(c)}
-                    className={`rounded-md px-3 py-1 text-xs transition-colors disabled:opacity-50 ${
+                    className={`px-3 py-1.5 text-xs transition-colors disabled:opacity-50 ${
                       ytdlpChannel === c ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -794,7 +816,7 @@ const handleBrowse = async () => {
               </div>
             </div>
           </div>
-        </section>
+        </section>}
       </div>
 
     </div>

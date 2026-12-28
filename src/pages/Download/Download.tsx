@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Hint from '@/components/Hint';
+import FolderPicker from '@/components/FolderPicker';
 import { useNavigate } from 'react-router-dom';
 import SplitText from '../../components/SplitText';
 import { cn } from '@/lib/utils';
@@ -9,9 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { invoke } from '@tauri-apps/api/core';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { Store } from '@tauri-apps/plugin-store';
-import { open } from '@tauri-apps/plugin-dialog';
-import { downloadDir } from '@tauri-apps/api/path';
-import { History, ChevronDown, FolderOpen, X, Link2, AudioWaveform, SquarePlay, Loader2 } from 'lucide-react';
+import { ChevronDown, X, Link2, AudioWaveform, SquarePlay, Loader2 } from 'lucide-react';
 import { friendlyError, toastYtdlpError } from '@/lib/ytdlp-errors';
 import { toast } from 'sonner';
 import {
@@ -22,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -193,7 +191,7 @@ const sanitizeAndValidateUrl = (rawUrl: string): { isValid: boolean; sanitizedUr
   }
 };
 
-const panel = 'rounded-xl border bg-background/60 backdrop-blur-sm';
+const panel = 'border bg-background/80';
 
 // status text while yt-dlp looks up a link; moves along so a slow site doesn't look frozen
 function GrabbingInfo({ site }: { site: string }) {
@@ -219,11 +217,11 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
   const navigate = useNavigate();
   const active = job.status === 'queued' || job.status === 'downloading';
   return (
-    <li className="flex items-center gap-3 rounded-lg p-2">
+    <li className="flex items-center gap-3 p-2">
       {job.thumbnail ? (
-        <img src={job.thumbnail} alt="" className="h-10 w-16 shrink-0 rounded-md border bg-muted object-cover" />
+        <img src={job.thumbnail} alt="" className="h-10 w-16 shrink-0 border bg-muted object-cover" />
       ) : (
-        <div className="h-10 w-16 shrink-0 rounded-md border bg-muted" />
+        <div className="h-10 w-16 shrink-0 border bg-muted" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Hint label={job.title}>
@@ -231,9 +229,9 @@ function QueueItem({ job, onCancel, onRemove }: { job: Job; onCancel: () => void
         </Hint>
         {job.status === 'downloading' ? (
           <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-1.5 flex-1 overflow-hidden bg-muted">
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-150 ease-out"
+                className="h-full bg-primary transition-[width] duration-150 ease-out"
                 style={{ width: `${job.progress}%` }}
               />
             </div>
@@ -305,7 +303,6 @@ export default function Download() {
   const [link, setLink] = useState('');
   const [format, setFormat] = useState<Mode>('video');
   const [downloadPath, setDownloadPath] = useState<string | null>(null);
-  const [pathHistory, setPathHistory] = useState<string[]>([]);
   const [store, setStore] = useState<Store | null>(null);
   const [videoInfo, setVideoInfo] = useState<YtDlpVideoInfo | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(false);
@@ -357,51 +354,16 @@ export default function Download() {
     if (audioOnlySource && format !== 'audio') handleFormatChange('audio');
   }, [link, audioOnlySource, format]);
 
-  // load download path, history and cookies setting
+  // load the last used file types
   useEffect(() => {
     const load = async () => {
       const newStore = await Store.load('settings.json');
       setStore(newStore);
-      let savedPath = await newStore.get<string>('downloadPath');
-      if (!savedPath) {
-        savedPath = await downloadDir();
-        await newStore.set('downloadPath', savedPath);
-      }
-      setDownloadPath(savedPath);
-
-      let history = (await newStore.get<string[]>('pathHistory') || []).filter(Boolean);
-      if (savedPath && !history.includes(savedPath)) {
-        history = [savedPath, ...history].slice(0, 5);
-        await newStore.set('pathHistory', history);
-      }
-      setPathHistory(history);
       setVideoType(await newStore.get<string>('videoType') || 'mp4');
       setAudioType(await newStore.get<string>('audioType') || 'mp3');
-      await newStore.save();
     };
     load();
   }, []);
-
-  const saveDownloadPath = async (path: string, message: string) => {
-    if (!store) return;
-    setDownloadPath(path);
-    const history = [path, ...pathHistory.filter(p => p !== path)].slice(0, 5);
-    setPathHistory(history);
-    await store.set('downloadPath', path);
-    await store.set('pathHistory', history);
-    await store.save();
-    toast.success(message);
-  };
-
-  const handleBrowse = async () => {
-    try {
-      const selected = await open({ directory: true, multiple: false });
-      if (selected) await saveDownloadPath(selected, 'download path saved!');
-    } catch (error) {
-      console.error('Browse error:', error);
-      toast.error('failed to select download path: ' + String(error));
-    }
-  };
 
   // keep latest format for the async fetch below
   const formatRef = useRef(format);
@@ -442,7 +404,7 @@ export default function Download() {
         );
       } catch (error) {
         console.error('Failed to get video info:', error);
-        toastYtdlpError('failed to fetch video options', error, () => navigate('/settings'));
+        toastYtdlpError('failed to fetch video options', error, () => navigate('/settings?tab=downloads'));
       } finally {
         setLoadingInfo(false);
       }
@@ -469,12 +431,12 @@ export default function Download() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-8 pb-10 pt-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-8 pb-10 pt-6 [&_button]:rounded-none [&_input]:rounded-none">
       <div className="flex items-center gap-3">
         <SplitText
           text="start downloading!"
           tag="h1"
-          className="w-fit rounded-md bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm"
+          className="w-fit bg-background/25 px-2 py-0.5 text-4xl tracking-tight backdrop-blur-sm"
           delay={15}
           duration={0.6}
           ease="power3.out"
@@ -484,7 +446,7 @@ export default function Download() {
           textAlign="left"
         />
         <Honker>
-          <video src={happyCat} autoPlay loop muted playsInline className="size-16 rounded-2xl object-cover" />
+          <video src={happyCat} autoPlay loop muted playsInline className="size-16 object-cover" />
         </Honker>
       </div>
 
@@ -519,11 +481,11 @@ export default function Download() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative grid grid-cols-3 rounded-lg border bg-muted/50 p-0.5">
+          <div className="relative grid grid-cols-3 border bg-background/80">
             {/* sliding highlight; equal-width columns so it can move by its own width */}
             <span
               aria-hidden
-              className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-foreground shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+              className="absolute inset-y-0 left-0 w-1/3 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
               style={{ transform: `translateX(${(Object.keys(MODE_LABELS) as Mode[]).indexOf(format) * 100}%)` }}
             />
             {(Object.keys(MODE_LABELS) as Mode[]).map((f) => (
@@ -533,7 +495,7 @@ export default function Download() {
                 onClick={() => handleFormatChange(f)}
                 disabled={f !== 'audio' && audioOnlySource}
                 className={cn(
-                  'relative z-10 rounded-md px-3 py-1.5 text-xs transition-colors duration-200 active:scale-95 disabled:opacity-40',
+                  'relative z-10 px-3 py-1.5 text-xs transition-colors duration-200 active:scale-95 disabled:opacity-40',
                   format === f ? 'text-background' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -549,7 +511,7 @@ export default function Download() {
                 <ChevronDown className="size-3.5 opacity-60" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="rounded-none">
               <DropdownMenuLabel className="text-[11px] text-muted-foreground">file type</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={fileType} onValueChange={handleFileTypeChange}>
                 {(format === 'audio' ? AUDIO_TYPES : VIDEO_TYPES).map((t) => (
@@ -569,7 +531,7 @@ export default function Download() {
                   <ChevronDown className="size-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-56">
+              <DropdownMenuContent align="start" className="min-w-56 rounded-none">
                 <DropdownMenuRadioGroup value={selectedFormatId} onValueChange={setSelectedFormatId}>
                   {qualityOptions.map((o) => (
                     <DropdownMenuRadioItem key={o.id} value={o.id} className="text-xs">
@@ -586,7 +548,7 @@ export default function Download() {
       {/* preview / progress */}
       {loadingInfo && (
         <section className={cn(panel, 'flex gap-4 p-4')}>
-          <Skeleton className="h-16 w-28 shrink-0 rounded-lg" />
+          <Skeleton className="h-16 w-28 shrink-0 rounded-none" />
           <GrabbingInfo site={linkIcon?.title.toLowerCase() ?? parseLink(link)?.hostname.replace(/^www\./, '') ?? 'the link'} />
         </section>
       )}
@@ -598,10 +560,10 @@ export default function Download() {
               <img
                 src={videoInfo.thumbnail}
                 alt=""
-                className="h-16 w-28 shrink-0 rounded-lg border bg-muted object-cover"
+                className="h-16 w-28 shrink-0 border bg-muted object-cover"
               />
             ) : (
-              <div className="h-16 w-28 shrink-0 rounded-lg border bg-muted" />
+              <div className="h-16 w-28 shrink-0 border bg-muted" />
             )}
             <div className="flex min-w-0 flex-1 flex-col justify-center">
               <p className="line-clamp-2 text-sm leading-snug">{videoInfo.title || sanitizedUrl}</p>
@@ -638,42 +600,7 @@ export default function Download() {
       )}
 
       {/* destination */}
-      {downloadPath !== null && (
-        <section className={cn(panel, 'flex items-center gap-2 p-2 pl-4')}>
-          <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-          <Hint label={downloadPath}>
-            <span className="flex-1 truncate text-xs text-muted-foreground">{downloadPath}</span>
-          </Hint>
-          {pathHistory.length > 1 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs">
-                  <History className="size-4" />
-                  recent locations
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80 max-w-[90vw]">
-                <DropdownMenuLabel className="text-[11px] text-muted-foreground">recent folders</DropdownMenuLabel>
-                {pathHistory.map((path) => (
-                  <DropdownMenuItem
-                    key={path}
-                    onClick={() => saveDownloadPath(path, 'download folder updated!')}
-                    className="justify-between gap-2 text-xs"
-                  >
-                    <Hint label={path}>
-                      <span className="truncate">{path}</span>
-                    </Hint>
-                    {path === downloadPath && <span className="shrink-0 text-[10px] text-emerald-600">active</span>}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button variant="outline" size="sm" onClick={handleBrowse} className="h-8 bg-background/70 text-xs">
-            change
-          </Button>
-        </section>
-      )}
+      <FolderPicker pathKey="downloadPath" historyKey="pathHistory" onChange={setDownloadPath} />
     </div>
   );
 }

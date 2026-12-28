@@ -67,7 +67,7 @@ export default function YtDlpBadge() {
             <button
               type="button"
               aria-label={i.heading}
-              onClick={() => navigate('/settings')}
+              onClick={() => navigate('/settings?tab=updates')}
               className="relative flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               {i.icon}

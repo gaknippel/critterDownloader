@@ -257,7 +257,7 @@ export function DownloadQueueProvider({ children }: { children: React.ReactNode 
         update(job.id, { status: "cancelled" })
       } else {
         update(job.id, { status: "error", error: message })
-        toastYtdlpError(`"${job.title}" failed`, message, () => navigate("/settings"))
+        toastYtdlpError(`"${job.title}" failed`, message, () => navigate("/settings?tab=downloads"))
         console.error("download error:", error)
       }
     }

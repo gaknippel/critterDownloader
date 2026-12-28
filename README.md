@@ -15,6 +15,7 @@ a simple media downloader for youtube, tiktok, instagram, soundcloud, and 1800+ 
 - download queue with multiple downloads at once, plus a download history
 - built-in audio editor: trim, fix the volume, and split sound effect packs into separate files
 - built-in video editor: cut out just the part you want, and export it as mp4 or a small webm for websites
+- image converter: turn jpg, png, heic, webp, camera raws (arw, cr3, nef, dng) and more into png, jpg, webp, avif, tiff, bmp or gif (several at once come as a zip)
 - themes and animated backgrounds you can mix and match
 - updates itself (and yt-dlp) automatically
 - no subscriptions, no dumb ads, fully open source
@@ -55,6 +56,7 @@ after that the app updates itself: when a new version is out it tells you on lau
 - react
 - yt-dlp
 - ffmpeg
+- rawler
 - shadcnui
 - reactbits
 
