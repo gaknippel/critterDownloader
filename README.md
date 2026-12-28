@@ -69,6 +69,15 @@ needs the signing key and its password file at `%USERPROFILE%\.tauri\critterdown
 ---
 
 # patch notes!
+## v1.6.0 - december 2026
+- **`IMAGE CONVERTER!!!`** new tab in the sidebar: drag in basically any image (jpg, png, heic, webp, and camera raws like arw, cr3, nef and dng) and turn it into png, jpg, webp, avif, tiff, bmp or gif. one image saves as a normal file, a bunch of them come as a zip
+- camera raws convert at full quality, and png / jpg keep the camera info (camera, lens, shutter, iso, date and location)
+- every image gets a preview, its own progress bar, and a little info button that shows its camera info. pick where they get saved, with your recent folders one click away
+- settings are split into tabs now: appearance, downloads, audio and updates
+- the download page and settings got a new sharper look to match the converter
+
+---
+
 ## v1.5.0 - december 2026
 - **`VIDEO EDITOR!!!`** hit "edit video" on any video download (or drag in any video file): drag across the timeline to pick the part you want, then drag its ends to trim it, premiere style. I / O set the start and end, space plays your selection, arrows and , . step through it. scrubbing shows a quick preview so it doesn't lag
 - export just your selection or the whole video, as **mp4** or **webm**. webm is great for websites: way smaller files that still look good
